@@ -1,0 +1,8 @@
+node_modules/
+.env*
+*.log
+*.csv
+!dist/example.csv
+vehicle-*.json
+captures/
+.DS_Store

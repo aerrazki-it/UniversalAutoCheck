@@ -1,0 +1,10 @@
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'dist');
+const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.csv':'text/csv'};
+http.createServer((req,res)=>{
+ const file=req.url.split('?')[0];
+ const target=path.resolve(root,'.'+(file==='/'?'/obd.html':file)),type=mime[path.extname(target)];
+ if(!type||!target.startsWith(root+path.sep)||!['GET','HEAD'].includes(req.method)){res.writeHead(404);return res.end()}
+ fs.readFile(target,(err,data)=>{if(err){res.writeHead(404);return res.end()}
+ res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(data)})
+}).listen(8777,'127.0.0.1',()=>{console.log('Open http://127.0.0.1:8777/obd.html in desktop Chrome or Edge');if(process.platform==='win32'&&process.argv.includes('--open'))require('node:child_process').spawn('explorer.exe',['http://127.0.0.1:8777/obd.html'])});

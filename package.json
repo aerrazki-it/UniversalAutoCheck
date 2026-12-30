@@ -1,0 +1,1 @@
+{"name":"universal-autocheck","private":true,"version":"0.11.0","scripts":{"start":"node server.cjs","test":"node --test"},"engines":{"node":">=20"}}

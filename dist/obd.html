@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vehicle capture · Universal AutoCheck</title><link rel="stylesheet" href="style.css">
+<style>
+body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header,.line{justify-content:space-between}header{padding:10px 0 22px}label{flex:1 1 140px;font-size:13px;color:var(--muted)}select,input{width:100%;padding:10px;border:1px solid var(--line);background:var(--panel2);border-radius:8px;color:var(--text)}select{margin-top:6px}h1{font-size:26px}section{margin:16px 0}small,p,summary{color:var(--muted)}summary{cursor:pointer;padding:10px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}article{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}article strong,#info,header b{color:var(--accent)}#info{margin-top:15px}#message{padding:12px;background:var(--panel2);border-radius:9px}#results{margin-top:10px}button[hidden]{display:none}.controls{margin:14px 0}a{text-decoration:none}
+</style>
+<header><b>∿ Universal AutoCheck</b><a href="./index.html">Back to simulation</a></header>
+<h1>Vehicle capture</h1><p>Read-only OBD-II · CAN</p>
+<section class="card"><h2>USB adapter</h2><p>Park the vehicle, switch the ignition on and connect an ELM327-compatible serial adapter. Select its serial speed and the vehicle’s CAN profile.</p>
+<div class="controls"><label>Adapter speed<select id="baud"><option>38400</option><option>115200</option><option>9600</option><option>57600</option><option>230400</option></select></label>
+<label>CAN profile<select id="protocol"><option value="6">11-bit · 500 kbit/s</option><option value="7">29-bit · 500 kbit/s</option><option value="8">11-bit · 250 kbit/s</option><option value="9">29-bit · 250 kbit/s</option></select></label></div>
+<label style="display:block;padding:12px 0;color:var(--text)"><input id="uds" type="checkbox" style="width:auto"> Include UDS identification · 7E0 → 7E8</label><small>Only enable for a documented 11-bit 500 kbit/s powertrain controller at this address. Reads VIN, part, software, hardware and serial identifiers where available.</small>
+<div class="controls"><button class="primary" id="start">Connect &amp; scan</button><button id="stop" hidden>Stop scan</button></div>
+<div role="status" id="message">Disconnected</div>
+<details><summary>What can this scan read?</summary><p>Current parameters, stored, pending and permanent trouble codes, vehicle information, freeze frame 0 and on-board monitor results. Each responding ECU is listed separately. Undecoded responses are preserved as hex.</p><p>Manufacturer-specific systems such as TPMS, individual hybrid cells, ABS and airbag modules are outside this scan. A missing response leaves the system unverified.</p></details>
+</section>
+<section class="card"><div class="line"><h2>Advanced measurements</h2><a href="https://www.ross-tech.com/vcds/tour/adv-meas-blocks.php" target="_blank" rel="noopener">VCDS guide ↗</a></div>
+<p>Import a VCDS measurement log or a CSV with one header row and numeric samples. This file stays in your browser, separate from the USB scan.</p>
+<input type="file" id="csv" accept=".csv,.tsv,.txt" aria-label="Import measurement log">
+<p><a href="example.csv" download>Example CSV · synthetic readings</a></p><div id="logStatus" role="status"></div><div id="analysis" hidden><div id="hybridPanel" hidden></div><label>Recorded channel<select id="channel"></select></label>
+<div id="stats" class="line"></div><canvas id="plot" width="1200" height="240" style="width:100%;background:var(--bg);border-radius:10px"></canvas>
+<label>Sample number<input type="range" min="1" id="sample"></label><div id="point"></div><button id="clearLog">Remove log</button></div>
+<details><summary>How to capture advanced data</summary><p>In VCDS select a controller, open Advanced Measuring Values, select related readings, then use Log and save one CSV per recording. For a Tiguan diesel, look for requested and actual EGR position plus engine speed. For a hybrid, use a compatible diagnostic tool to export block voltage, current and temperature if available.</p><p>The chart uses row order. Timestamps can differ between channels. Missing readings appear as gaps. Check labels and units before comparing results.</p></details></section>
+<section class="card"><div class="line"><h2>Capture log</h2><button id="save" disabled>Export JSON</button></div>
+<p>Stored in this tab until you leave or start another scan. Exported data can include the VIN.</p>
+<div id="info"></div><div class="controls"><label>Find a signal or ECU<input type="search" id="query" placeholder="RPM, VIN, 7E8…"></label><label>Show<select id="filter"><option value="">All responses</option><option value="decoded">Decoded</option><option value="raw">Raw data</option><option value="error">Issues</option><option value="mask">Support masks</option></select></label></div>
+<div id="results"></div></section>
+<script src="obd.js"></script><script src="advanced.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>

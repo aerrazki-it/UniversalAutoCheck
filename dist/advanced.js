@@ -2,7 +2,19 @@
 const Advanced=(()=>{
 const ids={F190:'VIN',F187:'Manufacturer spare part number',F189:'Manufacturer software version',F191:'Manufacturer hardware number',F18C:'ECU serial number'};
 const hex=a=>a.map(x=>x.toString(16).toUpperCase().padStart(2,'0')).join(' ');
-async function identify(send,log,parser){
+function faultStatus(bytes){
+ if(bytes.length<3||bytes[0]!==0x59||bytes[1]!==2||(bytes.length-3)%4)return null;
+ const flags=['failed','failed this cycle','pending','confirmed','test incomplete since clear','failed since clear','test incomplete this cycle','warning requested'];
+ const rows=[],mask=bytes[2];
+ if(!mask)return null;
+ for(let i=3;i<bytes.length;i+=4){
+  const data=bytes.slice(i,i+4),status=data[3]&mask;
+  if(!status)return null;
+  rows.push({name:'UDS '+hex(data.slice(0,3)).replaceAll(' ',''),data,kind:'decoded',value:flags.filter((_,j)=>status&(1<<j)).join(' · ')});
+ }
+ return rows.length?rows:[{name:'UDS status query',value:'0 matching records',data:[mask],kind:'decoded'}];
+}
+async function identify(send,log,parser,includeFaults=false){
  await send('ATSH7E0');
  try{
  for(const [id,name] of Object.entries(ids)){
@@ -20,7 +32,16 @@ async function identify(send,log,parser){
    rows.push({ecu,data,name,value:readable?s:hex(data),kind:readable?'decoded':'raw'})
   }
   log({cmd,mode:'22',time:new Date().toISOString(),response,errors,rows});
-  if(denied||!out.length||errors.some(x=>x.includes('Unexpected responder')))break;
+  if(denied||!out.length||errors.some(x=>!x.endsWith('Identifier unavailable')))return;
+ }
+ if(includeFaults){
+  const cmd='1902FF',response=await send(cmd),{out,errors}=parser(response),rows=[];
+  for(const {ecu,bytes} of out){
+   const records=ecu==='7E8'?faultStatus(bytes):null;
+   if(!records)errors.push(ecu+' unexpected or refused fault status reply: '+hex(bytes));
+   else rows.push(...records.map(r=>({...r,ecu})));
+  }
+  log({cmd,mode:'19',time:new Date().toISOString(),response,errors,rows,expected:['7E8']})
  }
  }finally{await send('ATSH7DF')}
 }
@@ -59,6 +80,6 @@ function parse(text){
  if(!signals.length)throw Error('No numeric channels found. Put units in headings, with numeric samples below.');
  return {rows,signals,vcds,head}
 }
-return {ids,identify,parse}
+return {ids,identify,parse,faultStatus}
 })();
 if(typeof module!=='undefined')module.exports=Advanced;

@@ -2,7 +2,7 @@
 const OBD=(()=>{
 const hex=n=>n.toString(16).toUpperCase().padStart(2,'0'), raw=a=>a.map(hex).join(' ');
 const codes={'03':'Stored codes','07':'Pending codes','0A':'Permanent codes'};
-const modes={'22':'UDS identification','01':'Current data','02':'Freeze frame 0','06':'Monitor tests','09':'Vehicle information',...codes};
+const modes={'19':'UDS fault status','22':'UDS identification','01':'Current data','02':'Freeze frame 0','06':'Monitor tests','09':'Vehicle information',...codes};
 function frames(text){
  const out=[],pending=new Map(),errors=[];
  for(const line of text.toUpperCase().split(/[\r\n]+/)){
@@ -42,6 +42,52 @@ add('42','Module supply','V',x=>x/1000,2);
 add('4D 4E','Warning light time|Time since clear','min',x=>x,2);
 add('5E','Engine fuel rate','L/h',x=>x/20,2);
 add('A6','Reported odometer','km',x=>x/10,4);
+add('22','Rail pressure relative to manifold','kPa',x=>x*.079,2);
+add('32','Evaporative pressure','Pa',x=>(x>32767?x-65536:x)/4,2);
+add('43','Absolute load','%',x=>x*100/255,2);
+add('44','Commanded equivalence ratio','λ',x=>x/32768,2);
+add('53','Absolute evaporative pressure','kPa',x=>x/200,2);
+add('54','Evaporative pressure','Pa',x=>x-32767,2);
+add('5A','Relative accelerator pedal','%',x=>x*100/255);
+add('5D','Injection timing','°',x=>x/128-210,2);
+add('61 62','Requested torque|Actual torque','%',x=>x-125);
+add('63','Reference torque','Nm',x=>x,2);
+
+function readiness([status,flags,supported,incomplete]){
+ const diesel=!!(flags&8);
+ const monitors=diesel?['NMHC catalyst','NOx/SCR',null,'Boost',null,'Exhaust sensor','Particulate filter','EGR/VVT']:
+ ['Catalyst','Heated catalyst','Evaporative system','Secondary air','A/C refrigerant','Oxygen sensor','Oxygen heater','EGR/VVT'];
+ const done=[],waiting=[];
+ function record(name,available,pending){if(name&&available)(pending?waiting:done).push(name)}
+ ;['Misfire','Fuel system','Components'].forEach((name,i)=>record(name,flags&(1<<i),flags&(16<<i)));
+ monitors.forEach((name,i)=>record(name,supported&(1<<i),incomplete&(1<<i)));
+ return ['Readiness since clear','MIL '+(status&128?'on':'off')+' · '+(status&127)+' stored · '+(diesel?'compression':'spark')+
+  ' · Incomplete: '+(waiting.join(', ')||'none reported')+' · Complete: '+(done.join(', ')||'none reported')];
+}
+function vehicleInfo(id,a){
+ const size={'04':16,'06':4,'0A':20}[id];
+ if(!size||!a[0]||a.length!==1+a[0]*size)return null;
+ const values=[];
+ for(let i=1;i<a.length;i+=size){
+  const data=a.slice(i,i+size);
+  if(id==='06'){values.push(raw(data).replaceAll(' ',''));continue}
+  const text=String.fromCharCode(...data).replace(/^\0+|\0+$/g,'').trim();
+  if(!/^[ -~]+$/.test(text))return null;
+  values.push(text);
+ }
+ return [{'04':'Calibration IDs','06':'Calibration verification numbers','0A':'ECU name'}[id],values.join(' · ')]
+}
+function monitor(id,a){
+ // MID, TID, unit/scaling ID, observed, lower limit, upper limit.
+ const records=[parseInt(id,16),...a],parts=[];
+ if(records.length%9)return null;
+ for(let i=0;i<records.length;i+=9){
+  if(records[i]!==records[0])return null;
+  const word=j=>raw(records.slice(i+j,i+j+2)).replace(' ','');
+  parts.push('Test '+hex(records[i+1])+' · scale '+hex(records[i+2])+' · value '+word(3)+' · limits '+word(5)+'–'+word(7));
+ }
+ return ['Monitor '+id+' · raw hex',parts.join(' / ')]
+}
 function decode(mode,id,a){
  if(codes[mode]){
   if(!a.length||a.length!==1+2*a[0])return null;
@@ -49,13 +95,35 @@ function decode(mode,id,a){
   return [codes[mode],list.join(', ')||'0 returned'];
  }
  if(mode==='09'&&id==='02'&&a.length===18&&a[0]===1){const vin=String.fromCharCode(...a.slice(1));if(/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))return ['VIN',vin]}
- if(mode==='01'&&id==='01'&&a.length===4)return ['Malfunction indicator',(a[0]&128?'On':'Off')+' · '+(a[0]&127)+' stored'];
+ if(mode==='09')return vehicleInfo(id,a);
+ if(mode==='06')return monitor(id,a);
+ if(mode==='01'&&id==='01'&&a.length===4)return readiness(a);
+ if(mode==='02'&&id==='02'&&a.length===2)return ['Freeze frame trigger',a[0]||a[1]?decode('03','',[1,...a])[1]:'No trigger reported'];
+ if(['01','02'].includes(mode)){
+  const pid=parseInt(id,16),word=(i)=>a[i]*256+a[i+1],fmt=x=>Number(x.toFixed(4));
+  if(pid>=0x14&&pid<=0x1B&&a.length===2)return ['Oxygen sensor '+(pid-19),fmt(a[0]/200)+' V · trim '+(a[1]===255?'unavailable':fmt((a[1]-128)*100/128)+' %')];
+  if(a.length===4&&((pid>=0x24&&pid<=0x2B)||(pid>=0x34&&pid<=0x3B)))return ['Wideband oxygen sensor '+((pid&15)-3),'λ '+fmt(word(0)/32768)+' · '+(pid<0x30?fmt(word(2)/8192)+' V':fmt(word(2)/256-128)+' mA')];
+  if(id==='64'&&a.length===5)return ['Torque at idle and points 1–4',a.map(x=>x-125).join(' / ')+' %'];
+ }
  if(!['01','02'].includes(mode)||!defs[id])return null;
  const [name,unit,fn,n]=defs[id];if(a.length!==n)return null;
  return [name,Number(fn(a.reduce((v,x)=>v*256+x,0)).toFixed(3))+' '+unit]
 }
-async function scan(send,log){
- async function get(mode,pid){
+function coverage(events){
+ const result={};
+ for(const e of events){
+  for(const ecu of new Set([...(e.expected||[]),...e.rows.map(r=>r.ecu)])){
+   const group=result[ecu]??={received:[],missing:[],raw:[]};
+   const matches=e.rows.filter(r=>r.ecu===ecu);
+   if(!matches.length)group.missing.push(e.cmd);
+   else {group.received.push(e.cmd);if(matches.some(r=>r.kind==='raw'))group.raw.push(e.cmd)}
+  }
+ }
+ return result;
+}
+async function scan(send,log,{cycles=0,onSample=()=>{}}={}){
+ const live=new Map();
+ async function get(mode,pid,expected=[],cycle=0){
   const id=pid===undefined?'':hex(pid),cmd=mode+id+(mode==='02'?'00':'');
   const response=await send(cmd),{out,errors}=frames(response),rows=[];
   for(const {ecu,bytes} of out){
@@ -64,21 +132,33 @@ async function scan(send,log){
    const a=bytes.slice(header.length),bitmap=id!==''&&pid%32===0;
    if(bitmap&&a.length!==4){errors.push(ecu+' malformed support mask');continue}
    const result=bitmap?['Support mask',raw(a)]:decode(mode,id,a);
-   rows.push({ecu,data:a,name:result?.[0]||modes[mode]+' · '+id,value:result?.[1]||raw(a),kind:bitmap?'mask':result?'decoded':'raw'});
+   rows.push({ecu,data:a,name:result?.[0]||modes[mode]+' · '+id,value:result?.[1]||raw(a),kind:bitmap?'mask':result&&mode!=='06'?'decoded':'raw'});
   }
-  log({time:new Date().toISOString(),cmd,mode,response,rows,errors});return rows
+  for(const ecu of expected)if(!rows.some(r=>r.ecu===ecu))errors.push(ecu+' advertised this request but did not return matching data');
+  const event={time:new Date().toISOString(),cmd,mode,response,rows,errors,expected,cycle};
+  if(cycle)onSample(event);else log(event);
+  return rows
  }
  for(const mode of ['01','03','07','0A','09','02','06']){
   if(codes[mode]){await get(mode);continue}
+  let next=[];
   for(let base=0;base<=224;base+=32){
-   const masks=await get(mode,base);
+   const masks=await get(mode,base,next);
    if(!masks.length){if(!base&&mode==='01')throw Error('No valid CAN support response. Check ignition, adapter and CAN profile.');break}
-   const has=i=>masks.some(r=>r.data[i>>3]&(128>>(i%8)));
-   for(let i=0;i<31;i++)if(has(i))await get(mode,base+i+1);
-   if(!has(31))break;
+   const sources=i=>[...new Set(masks.filter(r=>r.data[i>>3]&(128>>(i%8))).map(r=>r.ecu))];
+   for(let i=0;i<31;i++){
+    const expected=sources(i),pid=base+i+1;
+    if(!expected.length)continue;
+    await get(mode,pid,expected);
+    if(mode==='01')live.set(pid,expected);
+   }
+   next=sources(31);if(!next.length)break;
   }
  }
+ for(let c=1;c<=Math.min(10,cycles);c++){
+  for(const [pid,expected] of live)await get('01',pid,expected,c);
+ }
 }
-return {frames,scan,decode,modes}
+return {frames,scan,decode,modes,coverage}
 })();
 if(typeof module!=='undefined')module.exports=OBD;

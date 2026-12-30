@@ -6,6 +6,15 @@ function node(tag,text){const n=document.createElement(tag);n.textContent=text;r
 function draw(){
  const events=capture?.events||[],rows=events.flatMap(x=>x.rows),filter=el('filter').value,q=el('query').value.toLowerCase();
  el('info').textContent=new Set(rows.map(x=>x.ecu)).size+' responding IDs · '+rows.filter(x=>x.kind==='decoded').length+' decoded · '+events.filter(x=>x.errors.length||!x.rows.length).length+' requests with issues';
+ const coverage=OBD.coverage(events);
+ if(capture)capture.coverage=coverage;
+ el('coverage').replaceChildren();
+ for(const [ecu,g] of Object.entries(coverage)){
+  const item=node('details','');
+  item.append(node('summary',ecu+' · '+g.received.length+' replies · '+g.missing.length+' missing · '+g.raw.length+' raw'));
+  item.append(node('p','Missing advertised requests: '+(g.missing.join(', ')||'none detected')),node('p','Raw requests: '+(g.raw.join(', ')||'none')),node('p','Received: '+g.received.join(', ')));
+  el('coverage').append(item)
+ }
  const list=document.createDocumentFragment();
  for(const event of events){
   const a=node('article',''),bad=event.errors.length||!event.rows.length;
@@ -32,12 +41,12 @@ async function run(){
  let port,reader,writer,opened=false;
  active=true;abort=new AbortController();const signal=abort.signal;
  const baudRate=Number(el('baud').value),profile=el('protocol').value;
- for(const id of ['start','baud','protocol','uds'])el(id).disabled=true;
+ for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=true;
  try{
   if(!/^[6789]$/.test(profile))throw Error('Choose a supported CAN profile.');
   port=await navigator.serial.requestPort();
-  capture={source:'web-serial',started:new Date().toISOString(),baudRate,profile,setup:[],events:[],status:'Opening port'};
-  el('save').disabled=true;el('stop').hidden=false;draw();
+  capture={source:'web-serial',started:new Date().toISOString(),baudRate,profile,setup:[],events:[],samples:[],cycles:Number(el('cycles').value),status:'Opening port'};
+  el('save').disabled=true;el('stop').hidden=false;el('history').hidden=true;draw();
   await port.open({baudRate});opened=true;
   reader=port.readable.getReader();writer=port.writable.getWriter();
   const decoder=new TextDecoder(),encoder=new TextEncoder();
@@ -46,7 +55,7 @@ async function run(){
   const setup=['ATZ','ATE0','ATL0','ATS1','ATH1','ATCAF1','ATSP'+profile];
   async function send(cmd){
    if(signal.aborted)throw Error('Stopped');
-   if(!(uds&&profile==='6'&&(['ATSH7E0','ATSH7DF'].includes(cmd)||Object.keys(Advanced.ids).some(id=>cmd==='22'+id)))&&!setup.includes(cmd)&&!/^(?:0[37A]|02[0-9A-F]{2}00)$/.test(cmd)&&!/^(01|06|09)[0-9A-F]{2}$/.test(cmd))throw Error('Request blocked');
+   if(!(uds&&profile==='6'&&(['ATSH7E0','ATSH7DF','1902FF'].includes(cmd)||Object.keys(Advanced.ids).some(id=>cmd==='22'+id)))&&!setup.includes(cmd)&&!/^(?:0[37A]|02[0-9A-F]{2}00)$/.test(cmd)&&!/^(01|06|09)[0-9A-F]{2}$/.test(cmd))throw Error('Request blocked');
    say('Reading '+cmd+' · '+capture.events.length+' requests logged');
    let buf='',expired=false;
    const cancel=()=>reader.cancel().catch(()=>{}),timer=setTimeout(()=>{expired=true;cancel()},8000);
@@ -66,7 +75,11 @@ async function run(){
    const response=await send(cmd);capture.setup.push({cmd,response});
    if(cmd==='ATZ'?!/ELM327|OBDLink|STN\d/i.test(response):!/(^|[\r\n])OK$/i.test(response))throw Error('Adapter setup failed at '+cmd)
   }
-  await OBD.scan(send,e=>{capture.events.push(e);if(capture.events.length%5===1)draw()});
+  await OBD.scan(send,e=>{capture.events.push(e);if(capture.events.length%5===1)draw()},{
+   cycles:capture.cycles,onSample:e=>{
+    capture.samples.push(e);say('Sweep '+e.cycle+' / '+capture.cycles+' · '+capture.samples.length+' requests recorded')
+   }
+  });
   if(uds&&profile==='6'){
    await Advanced.identify(async cmd=>{
     const response=await send(cmd);
@@ -75,7 +88,7 @@ async function run(){
      if(response!=='OK')throw Error('Adapter rejected header selection');
     }
     return response
-   },e=>capture.events.push(e),OBD.frames)
+   },e=>capture.events.push(e),OBD.frames,true)
   }
   capture.status='Scan finished. Review coverage and missing replies below.';
  }catch(e){
@@ -85,8 +98,8 @@ async function run(){
   try{await reader?.cancel()}catch{}
   reader?.releaseLock();writer?.releaseLock();
   let closed=true;if(opened)try{await port.close()}catch{closed=false}
-  if(port&&capture){capture.ended=new Date().toISOString();say(capture.status+(closed?' · Disconnected':' · Verify adapter disconnect'));el('save').disabled=false;draw()}
-  active=false;el('stop').hidden=true;for(const id of ['start','baud','protocol','uds'])el(id).disabled=false;syncProfile();
+  if(port&&capture){capture.ended=new Date().toISOString();say(capture.status+(closed?' · Disconnected':' · Verify adapter disconnect'));el('save').disabled=false;draw();showHistory()}
+  active=false;el('stop').hidden=true;for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=false;syncProfile();
  }
 }
 el('start').onclick=run;
@@ -95,3 +108,29 @@ draw();
 
 function syncProfile(){const locked=el('protocol').value!=='6';el('uds').disabled=locked;if(locked)el('uds').checked=false}
 el('protocol').onchange=syncProfile;
+
+function showHistory(){
+ const picker=el('trace'),series=new Map();
+ for(const e of [...capture.events,...capture.samples]){
+  if(e.mode!=='01'||parseInt(e.cmd.slice(2),16)%32===0)continue;
+  for(const ecu of new Set([...(e.expected||[]),...e.rows.map(r=>r.ecu)])){
+   const key=ecu+' · '+e.cmd,r=e.rows.find(r=>r.ecu===ecu);
+   if(!series.has(key))series.set(key,{name:key,lines:[]});
+   const entry=series.get(key);
+   if(r)entry.name=key+' · '+r.name;
+   entry.lines.push([e.cycle||0,e.time,r?.value??'Missing']);
+  }
+ }
+ const data=Array.from(series.values());
+ picker.replaceChildren(...data.map(entry=>node('option',entry.name)));
+ el('history').hidden=!capture.samples.length||!data.length;
+ picker.onchange=()=>{
+  const entry=data[picker.selectedIndex];el('samples').replaceChildren();
+  for(const [cycle,time,value] of entry?.lines||[]){
+   const row=node('div','');row.className='line';
+   row.append(node('small',(cycle?'Sweep '+cycle:'Initial')+' · '+time.slice(11,23)+' UTC'),node('strong',value));
+   el('samples').append(row);
+  }
+ };
+ picker.onchange()
+}

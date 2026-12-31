@@ -18,13 +18,30 @@ const Catalog=(()=>{
   address(ecu,cmd);
   if(!Number.isInteger(bit)||bit<0||bit>32767||!Number.isInteger(bits)||bits<1||bits>32||
      ![mul,div,add].every(Number.isFinite)||div===0)throw Error('Unsupported bit range or scaling');
-  return {ecu,cmd,id:clean(id),name:clean(name),unit:clean(unit,50),bit,bits,mul,div,add};
+  const extra={};
+  if(row.signed!==undefined){
+   if(typeof row.signed!=='boolean')throw Error('Invalid signed flag');
+   extra.signed=row.signed;
+  }
+  if(row.labels!==undefined){
+   const labels=row.labels;
+   if(!labels||typeof labels!=='object'||Array.isArray(labels)||!Object.keys(labels).length||
+      extra.signed||mul!==1||div!==1||add!==0)throw Error('Invalid enum');
+   extra.labels={};
+   for(const [key,label] of Object.entries(labels)){
+    if(!/^(0|[1-9][0-9]*)$/.test(key)||Number(key)>=2**bits)throw Error('Invalid enum key');
+    extra.labels[key]=clean(label);
+   }
+  }
+  return {...extra,ecu,cmd,id:clean(id),name:clean(name),unit:clean(unit,50),bit,bits,mul,div,add};
  }
  function decode(rule,data){
   if(!Array.isArray(data)||data.length*8<rule.bit+rule.bits||
      !data.every(x=>Number.isInteger(x)&&x>=0&&x<256))return null;
   let value=0;
   for(let i=rule.bit;i<rule.bit+rule.bits;i++)value=value*2+((data[i>>3]>>(7-i%8))&1);
+  if(rule.labels)return rule.labels[value]??null;
+  if(rule.signed&&value>=2**(rule.bits-1))value-=2**rule.bits;
   value=value*rule.mul/rule.div+rule.add;
   return Number.isFinite(value)?value:null;
  }

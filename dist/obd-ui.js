@@ -60,7 +60,7 @@ async function run(){
  el('scenario').disabled=true;el('finding').replaceChildren();
  active=true;abort=new AbortController();const signal=abort.signal;
  const baudRate=Number(el('baud').value),profile=el('protocol').value;
- for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=true;
+ for(const id of ['start','baud','protocol','uds','cycles','vehicleReads'])el(id).disabled=true;
  try{
   const setup=OBD.setup(profile);
   port=virtual?{}:await navigator.serial.requestPort();
@@ -71,6 +71,8 @@ async function run(){
   const decoder=new TextDecoder(),encoder=new TextEncoder();
   const uds=el('uds').checked;
   capture.udsRequested=uds;
+  const extended=virtual&&profile==='6'&&el('vehicleReads').checked;
+  if(extended)capture.trainingProfile='RAV4 example · 700/708';
   const local=['127.0.0.1','localhost'].includes(location.hostname);
   capture.decoder=local?'local Node API':'browser';
   async function parse(response,profile){
@@ -81,7 +83,7 @@ async function run(){
   }
   async function send(cmd){
    if(signal.aborted)throw Error('Stopped');
-   if(!(uds&&profile==='6'&&(['ATSH7E0','ATSH7DF','1902FF'].includes(cmd)||Object.keys(Advanced.ids).some(id=>cmd==='22'+id)))&&!setup.includes(cmd)&&!/^(?:0[37A]|02[0-9A-F]{2}00)$/.test(cmd)&&!/^(01|06|09)[0-9A-F]{2}$/.test(cmd))throw Error('Request blocked');
+   if(!VehicleReads.permitted(virtual,profile,extended,cmd)&&!(uds&&profile==='6'&&(['ATSH7E0','ATSH7DF','1902FF'].includes(cmd)||Object.keys(Advanced.ids).some(id=>cmd==='22'+id)))&&!setup.includes(cmd)&&!/^(?:0[37A]|02[0-9A-F]{2}00)$/.test(cmd)&&!/^(01|06|09)[0-9A-F]{2}$/.test(cmd))throw Error('Request blocked');
    say('Reading '+cmd+' · '+capture.events.length+' requests logged');
    if(virtual){
     const reply=await fetch('/api/sim',{method:'POST',headers:{'X-ELM':cmd==='ATZ'?'SIM'+el('scenario').value:cmd},signal});
@@ -117,6 +119,24 @@ async function run(){
     capture.samples.push(e);say('Sweep '+e.cycle+' / '+capture.cycles+' · '+capture.samples.length+' requests recorded')
    }
   });
+  if(extended){
+   const card=node('article','');
+   card.append(node('h3','RAV4 training profile · ECU 708'));
+   el('finding').append(card);
+   await VehicleReads.run(async cmd=>{
+    const answer=await send(cmd);
+    if(cmd.startsWith('AT'))capture.setup.push({cmd,response:answer});
+    return answer;
+   },event=>{
+    capture.events.push(event);
+    for(const row of event.rows){
+     const line=node('div','');line.className='line';
+     line.append(node('b',row.name),node('strong',row.value));card.append(line);
+    }
+    if(event.errors.length)card.append(node('p',event.errors[0]+' · remaining profile reads stopped'));
+   },OBD.frames);
+   card.append(node('small','One odometer source cannot establish mileage authenticity. Voltage alone cannot establish battery health.'));
+  }
   if(uds&&profile==='6'){
    await Advanced.identify(async cmd=>{
     const response=await send(cmd);
@@ -140,7 +160,7 @@ async function run(){
   reader?.releaseLock();writer?.releaseLock();
   let closed=true;if(opened)try{await port.close()}catch{closed=false}
   if(port&&capture){capture.ended=new Date().toISOString();say(capture.status+(closed?' · Disconnected':' · Verify adapter disconnect'));el('save').disabled=false;draw();showHistory()}
-  el('scenario').disabled=false;active=false;el('stop').hidden=true;for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=false;if(virtual)el('baud').disabled=el('protocol').disabled=true;syncProfile();
+  el('scenario').disabled=false;active=false;el('stop').hidden=true;for(const id of ['start','baud','protocol','uds','cycles','vehicleReads'])el(id).disabled=false;if(virtual)el('baud').disabled=el('protocol').disabled=true;syncProfile();
  }
 }
 el('start').onclick=run;

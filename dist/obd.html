@@ -9,7 +9,8 @@ body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:fle
 <option value="0">Startup profile</option><option value="5">EGR · reference drive</option>
 <option value="6">EGR · progressive restriction</option><option value="1">Normal</option>
 <option value="2">Throttle fault</option><option value="3">Missing reply</option><option value="4">Broken VIN</option>
-</select></label><small>Each EGR sweep advances one operating point at steady speed. Use at least five extra sweeps.</small></div>
+</select></label><small>Each EGR sweep advances one operating point at steady speed. Use at least five extra sweeps.</small>
+<label style="display:block;padding:10px 0"><input id="vehicleReads" type="checkbox" checked style="width:auto"> RAV4 training profile · odometer and 12 V system</label></div>
 <div class="controls"><label>Adapter speed<select id="baud"><option>38400</option><option>115200</option><option>9600</option><option>57600</option><option>230400</option></select></label>
 <label>Vehicle protocol<select id="protocol"><option value="6">11-bit · 500 kbit/s</option><option value="7">29-bit · 500 kbit/s</option><option value="8">11-bit · 250 kbit/s</option><option value="9">29-bit · 250 kbit/s</option>
 <option value="1">J1850 PWM</option><option value="2">J1850 VPW</option><option value="3">ISO 9141-2</option><option value="4">KWP2000 · slow init</option><option value="5">KWP2000 · fast init</option></select></label></div>
@@ -32,4 +33,4 @@ body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:fle
 <div id="info"></div><div id="coverage"></div>
 <div id="history" hidden><h3>Recorded readings</h3><label>ECU and signal<select id="trace"></select></label><div id="samples"></div></div><div class="controls"><label>Find a signal or ECU<input type="search" id="query" placeholder="RPM, VIN, 7E8…"></label><label>Show<select id="filter"><option value="">All responses</option><option value="decoded">Decoded</option><option value="raw">Raw data</option><option value="error">Issues</option><option value="mask">Support masks</option></select></label></div>
 <div id="results"></div></section>
-<script src="obd.js"></script><script src="advanced.js"></script><script src="airpath.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>
+<script src="obd.js"></script><script src="advanced.js"></script><script src="airpath.js"></script><script src="vehicle-reads.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>

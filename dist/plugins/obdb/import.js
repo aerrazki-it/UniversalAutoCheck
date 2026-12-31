@@ -15,10 +15,12 @@ function installOBDb(registry){
    }
    for(const s of c.signals){
     const f=s.fmt;
-    if(!f||Object.keys(f).some(k=>!['bix','len','mul','div','add','unit','min','max'].includes(k))){
+    if(!f||Object.keys(f).some(k=>!['bix','len','mul','div','add','unit','min','max','map','sign'].includes(k))){
      skipped++;continue;
     }
-    rules.push({note:'Request '+c.hdr+(c.dbgfilter?' · debug filter '+JSON.stringify(c.dbgfilter):''),ecu:c.rax,cmd:service+pid,id:s.id,name:s.name,unit:f.unit,bit:f.bix,bits:f.len,mul:f.mul,div:f.div,add:f.add});
+    if(f.map!==undefined&&(!f.map||typeof f.map!=='object'||Array.isArray(f.map))){skipped++;continue}
+    const labels=f.map?Object.fromEntries(Object.entries(f.map).map(([k,v])=>[k,v?.description||v?.value])):undefined;
+    rules.push({signed:f.sign,labels,note:'Request '+c.hdr+(c.dbgfilter?' · debug filter '+JSON.stringify(c.dbgfilter):''),ecu:c.rax,cmd:service+pid,id:s.id,name:s.name,unit:f.unit,bit:f.bix,bits:f.len,mul:f.mul,div:f.div,add:f.add});
    }
   }
   return {rules,partial:true,skipped};

@@ -2,14 +2,14 @@
 const OBD=(()=>{
 const hex=n=>n.toString(16).toUpperCase().padStart(2,'0'), raw=a=>a.map(hex).join(' ');
 const codes={'03':'Stored codes','07':'Pending codes','0A':'Permanent codes'};
-const modes={'19':'UDS fault status','22':'UDS identification','01':'Current data','02':'Freeze frame 0','06':'Monitor tests','09':'Vehicle information',...codes};
-function frames(text){
+const modes={'19':'UDS fault status','22':'UDS data','01':'Current data','02':'Freeze frame 0','06':'Monitor tests','09':'Vehicle information',...codes};
+function frames(text,lab=false){
  const out=[],pending=new Map(),errors=[];
  for(const line of text.toUpperCase().split(/[\r\n]+/)){
   const s=line.replace(/\s/g,'').replace(/^SEARCHING\.*|^BUSINIT:OK/,'');
   if(!s)continue;
-  const match=s.match(/^(7E[89A-F]|18DAF1[0-9A-F]{2})((?:[0-9A-F]{2}){2,8})$/);
-  if(!match){errors.push(line);continue}
+  const match=s.match(/^(708|7E[89A-F]|18DAF1[0-9A-F]{2})((?:[0-9A-F]{2}){2,8})$/);
+  if(!match||(match[1]==='708'&&lab!==true)){errors.push(line);continue}
   const [,ecu,data]=match,a=data.match(/../g).map(x=>parseInt(x,16)),pci=a.shift(),kind=pci>>4;
   if(kind!==2&&pending.delete(ecu))errors.push(ecu+' incomplete');
   if(kind===0&&pci>0&&pci<=a.length)out.push({ecu,bytes:a.slice(0,pci)});

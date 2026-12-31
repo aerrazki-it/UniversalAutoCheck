@@ -10,6 +10,11 @@ const {decode}=require('../backend/protocols.cjs');
     const answer=await send(cmd);
     if(cmd==='ATZ')assert.ok(answer.includes('UAC-SIM '+scenario));else assert.equal(answer,'OK')
    }
+   const lab=[];
+   await require('../dist/vehicle-reads.js').run(send,e=>lab.push(e),OBD.frames);
+   assert.equal(lab[0].rows[0].value,scenario==='fault'?'76122 mi':'122508 km');
+   if(scenario==='missing')assert.ok(lab[1].errors.length&&!lab[1].rows.length);
+   else assert.equal(lab[1].rows[0].value,scenario==='fault'?'11.80 V':'13.90 V');
    const parse=(response,profile)=>decode({protocol:'elm',response,profile});
    if(scenario.startsWith('egr-')){
     const analyze=require('../dist/airpath.js');

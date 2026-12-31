@@ -42,7 +42,7 @@ class Lab:
         if cmd == 'ATZ':
             self.reset()
             return 'ELM327 v1.5 UAC-SIM ' + self.scenario
-        if cmd in ('ATE0','ATL0','ATS1','ATH1','ATCAF1','ATSP6','ATSH7E0','ATSH7DF'):
+        if cmd in ('ATE0','ATL0','ATS1','ATH1','ATCAF1','ATSP6','ATSH700','ATSH7E0','ATSH7DF'):
             if cmd.startswith('ATSH'):
                 self.target = int(cmd[-3:], 16)
             return 'OK'
@@ -62,6 +62,15 @@ class Lab:
     def respond(self, target, key):
         vin = b'TESTCAR0000000001'
         fault = self.scenario == 'fault'
+        if target == 0x700:
+            if key == '220103':
+                unit = 2 if fault else 1
+                distance = 76122 if fault else 122508
+                yield 0x708, bytes.fromhex('62 01 03') + bytes([unit]) + distance.to_bytes(3,'big')
+            elif key == '221002' and self.scenario != 'missing':
+                voltage = 11.8 if fault else 13.9
+                yield 0x708, bytes.fromhex('62 10 02') + round(voltage*10000/12.207).to_bytes(2,'big')
+            return
         if target == 0x7E0:
             ids = {'F190':vin, 'F187':b'LAB-001', 'F189':b'1.0',
                    'F191':b'BOARD-A', 'F18C':b'SIM-001'}

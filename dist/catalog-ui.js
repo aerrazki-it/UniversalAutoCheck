@@ -9,6 +9,10 @@ function invalidate(){
  get('hint').textContent=Catalog.providers.get(get('provider').value)?.credit||'Use only authorised sources. Files stay in this browser.';
 }
 function read(){return JSON.parse(localStorage.getItem(storeKey)||'[]')}
+function valueText(value,rule){
+ if(value===null)return 'Unknown value or unsupported payload';
+ return typeof value==='string'?value:Number(value.toFixed(5))+' '+rule.unit;
+}
 function draw(){
  const packs=read(),q=get('search').value.trim().toLowerCase();
  get('profiles').replaceChildren(...[...new Set(packs.map(p=>p.vehicle))].map(x=>node('option',x)));
@@ -28,8 +32,8 @@ function draw(){
    if(q&&!JSON.stringify([pack.vehicle,pack.provider,pack.reference,rule]).toLowerCase().includes(q))continue;
    const item=node('details','');
    item.append(node('summary',rule.ecu+' / '+rule.cmd+' · '+rule.name+' · '+(matches.length?count+' matches':'No matching recording')),
-    node('p',rule.id+' · bit '+rule.bit+', '+rule.bits+' bits · raw × '+rule.mul+' / '+rule.div+' + '+rule.add+' '+rule.unit+' '+(rule.note||'')));
-   for(const m of matches.slice(0,50))item.append(node('div',m.source+' · '+m.reference+' · sweep '+m.cycle+' · '+(m.value===null?'Unsupported payload':Number(m.value.toFixed(5))+' '+rule.unit)));
+    node('p',rule.id+' · bit '+rule.bit+', '+rule.bits+' bits · '+(rule.labels?'Lookup table':(rule.signed?'signed':'unsigned')+' raw × '+rule.mul+' / '+rule.div+' + '+rule.add+' '+rule.unit)+' '+(rule.note||'')));
+   for(const m of matches.slice(0,50))item.append(node('div',m.source+' · '+m.reference+' · sweep '+m.cycle+' · '+(valueText(m.value,rule))));
    if(count>50)item.append(node('small','Showing first 50 matches'));
    const input=node('input',''),answer=node('output','');
    input.placeholder='Payload bytes only, e.g. 1A F8';input.maxLength=512;
@@ -37,7 +41,7 @@ function draw(){
    input.oninput=()=>{
     const hex=input.value.replace(/\s/g,'');
     const value=/^(?:[0-9a-f]{2})+$/i.test(hex)?Catalog.decode(rule,hex.match(/../g).map(s=>parseInt(s,16))):null;
-    answer.textContent=!hex?'':value===null?'Check hex bytes and length':value+' '+rule.unit;
+    answer.textContent=!hex?'':valueText(value,rule);
    };
    item.append(input,answer);
    card.append(item);

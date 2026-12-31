@@ -138,7 +138,7 @@ function coverage(events){
  }
  return result;
 }
-async function scan(send,log,{cycles=0,onSample=()=>{},profile='6',parse=parseAdapter}={}){
+async function scan(send,log,{cycles=0,onSample=()=>{},profile='6',parse=parseAdapter,refreshPending=false}={}){
  setup(profile);const legacy=Number(profile)<6;
  const live=new Map();
  async function get(mode,pid,expected=[],cycle=0){
@@ -182,6 +182,7 @@ async function scan(send,log,{cycles=0,onSample=()=>{},profile='6',parse=parseAd
  for(let c=1;c<=Math.min(10,cycles);c++){
   for(const [pid,expected] of live)await get('01',pid,expected,c);
  }
+ if(refreshPending&&cycles>0)await get('07');
 }
 return {frames,scan,decode,modes,coverage,setup,parseAdapter}
 })();

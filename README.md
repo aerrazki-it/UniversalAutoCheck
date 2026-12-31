@@ -56,3 +56,8 @@ Use an existing paired virtual null-modem connection, e.g. COM5 ↔ COM6. Never 
 In another terminal run npm run usb, reload /usb.html in Chrome/Edge, select 38400 and 11-bit 500 kbit/s, then Connect & scan on COM6. The simulation banner appears after ATZ identifies UAC-SIM. COM names are examples. A pair must exist and both endpoints must be accessible. No third-party ELM emulator is needed.
 
 The Python process contains two python-can virtual bus endpoints, one adapter and one vehicle modelling two responder IDs. It implements only the scanner's own ELM command subset, fixed synthetic fixtures and simplified ISO-TP. This tests scanner logic, not real bus timing, electrical behaviour, USB drivers or Toyota-specific coverage.
+
+## EGR training exercise
+Run npm start and select EGR · reference drive, then Run virtual scan. Repeat with EGR · progressive restriction. Keep five extra sweeps. Use one scan tab at a time because the server shares a single emulator. CLI defaults are --scenario=egr-reference or --scenario=egr-restricted.
+
+Each 0101 status poll advances the exercise by one step at fixed engine and road speeds. The virtual ECU derives fresh air and EGR error from a simplified flow balance. Its pending P0401 monitor uses three consecutive errors at or below −35%. The scanner separately checks same-ECU RPM, commanded EGR, error and fresh airflow and reads pending codes again after the sweeps. The report is included in JSON exports. Thresholds are synthetic training assumptions. This exercise has no OEM calibration or physical validation and is disabled for USB scans.

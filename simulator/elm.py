@@ -5,6 +5,8 @@ import sys
 import uuid
 import can
 
+SCENARIOS = ('normal','fault','missing','broken-vin','egr-reference','egr-restricted')
+
 
 def frame(identifier, payload):
     msg = can.Message(arbitration_id=identifier, is_extended_id=False,
@@ -16,7 +18,7 @@ def frame(identifier, payload):
 
 class Lab:
     def __init__(self, scenario):
-        self.scenario = scenario
+        self.default = self.scenario = scenario
         channel = str(uuid.uuid4())
         self.adapter, self.vehicle = [
             can.Bus(interface='virtual', channel=channel, ignore_config=True)
@@ -27,6 +29,9 @@ class Lab:
     def reset(self):
         self.target = 0x7DF
         self.tick = 0
+        self.sweep = -1
+        self.strikes = 0
+        self.pending = False
 
     def close(self):
         self.adapter.shutdown()
@@ -65,6 +70,13 @@ class Lab:
             elif key == '1902FF':
                 yield 0x7E8, bytes.fromhex('59 02 FF' + (' 01 23 00 08' if fault else ''))
             return
+        # One deterministic operating point per status poll in the scanner sweep.
+        egr = self.scenario.startswith('egr-')
+        if egr and key == '0101':
+            self.sweep += 1
+            _, error, _ = self.airpath()
+            self.strikes = self.strikes + 1 if error <= -0.35 else 0
+            self.pending |= self.strikes >= 3
         if key == '010C':
             self.tick += 1
         rpm = 1726 + 50 * (self.tick-1)
@@ -76,6 +88,16 @@ class Lab:
             '020000':'42 00 00 '+('08 00 00 00' if fault else '00 00 00 00'),
             '0600':'46 00 00 00 00 00'
         }
+        if egr:
+            command, error, fresh = self.airpath()
+            values.update({
+                '0100':'41 00 88 19 00 01', '0120':'41 20 00 18 00 00',
+                '010C':'41 0C 1F 40', '010D':'41 0D 32',
+                '0110':f'41 10 {round(fresh*100):04X}',
+                '012C':f'41 2C {round(command*255):02X}',
+                '012D':f'41 2D {round(128+128*error):02X}',
+                '07':'47 01 04 01' if self.pending else '47 00'
+            })
         if fault:
             values['020500']='42 05 00 7D'
         if key in values:
@@ -84,6 +106,14 @@ class Lab:
             yield 0x7E9, bytes.fromhex('41 00 00 10 00 00')
         if key == '010C' and self.scenario != 'missing':
             yield 0x7E9, bytes.fromhex(values[key])
+
+    def airpath(self):
+        # Synthetic steady-speed air balance in g/s, no OEM calibration.
+        step = max(0, self.sweep)
+        demand = 0.2 + min(step, 2)*0.05
+        restriction = min(0.8, step*0.2) if self.scenario == 'egr-restricted' else 0
+        delivered = demand*(1-restriction)
+        return demand, (delivered-demand)/demand, 25*(1-delivered)
 
     def transfer(self, address, data):
         def emit(body):
@@ -113,7 +143,12 @@ def serve(lab, reader, writer):
         if not b:
             return
         if b == b'\r':
-            answer = lab.handle(buf.decode('ascii',errors='replace'))
+            cmd = buf.decode('ascii',errors='replace')
+            if reader is sys.stdin.buffer and cmd.startswith('SIM'):
+                profiles = (lab.default,) + SCENARIOS
+                lab.scenario = profiles[int(cmd[3])] if len(cmd)==4 and cmd[3] in '0123456' else lab.default
+                cmd = 'ATZ'
+            answer = lab.handle(cmd)
             writer.write((answer+'\r>').encode('ascii'))
             writer.flush()
             buf.clear()
@@ -124,7 +159,7 @@ def serve(lab, reader, writer):
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--port', help='Emulator end of a virtual null-modem pair')
-    parser.add_argument('--scenario', choices=['normal','fault','missing','broken-vin'],default='normal')
+    parser.add_argument('--scenario', choices=SCENARIOS,default='normal')
     args=parser.parse_args()
     lab=Lab(args.scenario)
     try:

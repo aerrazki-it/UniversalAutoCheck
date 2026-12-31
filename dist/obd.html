@@ -5,6 +5,11 @@ body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:fle
 <header><b>∿ Universal AutoCheck</b><a href="./index.html">Back to simulation</a></header>
 <div id="simLabel" hidden style="background:#ffae54;color:#241604;padding:12px;font-weight:bold;position:sticky;top:0;z-index:5"></div><h1>Vehicle capture</h1><p>Read-only OBD-II · <a href="./protocols.html">Protocol workbench</a></p>
 <section class="card"><h2 id="adapterTitle">USB adapter</h2><p id="adapterHelp">Park the vehicle, switch the ignition on and connect an ELM327-compatible serial adapter. Select its serial speed and the vehicle’s documented protocol.</p>
+<div id="labControls" hidden><label>Vehicle scenario<select id="scenario">
+<option value="0">Startup profile</option><option value="5">EGR · reference drive</option>
+<option value="6">EGR · progressive restriction</option><option value="1">Normal</option>
+<option value="2">Throttle fault</option><option value="3">Missing reply</option><option value="4">Broken VIN</option>
+</select></label><small>Each EGR sweep advances one operating point at steady speed. Use at least five extra sweeps.</small></div>
 <div class="controls"><label>Adapter speed<select id="baud"><option>38400</option><option>115200</option><option>9600</option><option>57600</option><option>230400</option></select></label>
 <label>Vehicle protocol<select id="protocol"><option value="6">11-bit · 500 kbit/s</option><option value="7">29-bit · 500 kbit/s</option><option value="8">11-bit · 250 kbit/s</option><option value="9">29-bit · 250 kbit/s</option>
 <option value="1">J1850 PWM</option><option value="2">J1850 VPW</option><option value="3">ISO 9141-2</option><option value="4">KWP2000 · slow init</option><option value="5">KWP2000 · fast init</option></select></label></div>
@@ -12,7 +17,7 @@ body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:fle
 <label style="display:block;padding:12px 0;color:var(--text)"><input id="uds" type="checkbox" style="width:auto"> Include UDS identification and fault status · 7E0 → 7E8</label><small>Only enable for a documented 11-bit 500 kbit/s powertrain controller at this address. Reads VIN, part, software, hardware and serial identifiers, then requests fault status if identification completes.</small>
 <div class="controls"><label>Additional current-data sweeps<select id="cycles"><option value="0">One scan only</option><option value="2">2 extra sweeps</option><option value="5">5 extra sweeps</option><option value="10">10 extra sweeps</option></select></label></div><small>Each sweep reads the advertised current parameters in sequence. Timestamps vary by signal.</small>
 <div class="controls"><button class="primary" id="start">Connect &amp; scan</button><button id="stop" hidden>Stop scan</button></div>
-<div role="status" id="message">Disconnected</div>
+<div role="status" id="message">Disconnected</div><div id="finding" aria-live="polite"></div>
 <details><summary>What can this scan read?</summary><p>Current parameters, stored, pending and permanent trouble codes, vehicle information, freeze frame 0 and on-board monitor results. CAN responses are grouped by ID. Undecoded responses are preserved as hex.</p><p>Manufacturer-specific systems such as TPMS, individual hybrid cells, ABS and airbag modules are outside this scan. A missing response leaves the system unverified.</p></details>
 </section>
 <section class="card"><div class="line"><h2>Advanced measurements</h2><a href="https://www.ross-tech.com/vcds/tour/adv-meas-blocks.php" target="_blank" rel="noopener">VCDS guide ↗</a></div>
@@ -27,4 +32,4 @@ body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:fle
 <div id="info"></div><div id="coverage"></div>
 <div id="history" hidden><h3>Recorded readings</h3><label>ECU and signal<select id="trace"></select></label><div id="samples"></div></div><div class="controls"><label>Find a signal or ECU<input type="search" id="query" placeholder="RPM, VIN, 7E8…"></label><label>Show<select id="filter"><option value="">All responses</option><option value="decoded">Decoded</option><option value="raw">Raw data</option><option value="error">Issues</option><option value="mask">Support masks</option></select></label></div>
 <div id="results"></div></section>
-<script src="obd.js"></script><script src="advanced.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>
+<script src="obd.js"></script><script src="advanced.js"></script><script src="airpath.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>

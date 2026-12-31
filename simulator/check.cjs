@@ -11,6 +11,22 @@ const {decode}=require('../backend/protocols.cjs');
     if(cmd==='ATZ')assert.ok(answer.includes('UAC-SIM '+scenario));else assert.equal(answer,'OK')
    }
    const parse=(response,profile)=>decode({protocol:'elm',response,profile});
+   if(scenario.startsWith('egr-')){
+    const analyze=require('../dist/airpath.js');
+    const restricted=scenario==='egr-restricted';
+    await OBD.scan(send,e=>events.push(e),{parse,cycles:5,refreshPending:true,onSample:e=>samples.push(e)});
+    const [result]=analyze(events,samples);
+    assert.equal(result.points.length,6);
+    assert.equal(result.flagged,restricted);
+    assert.deepEqual(events.filter(e=>e.cmd==='07').map(e=>e.rows[0].value),['0 returned',restricted?'P0401':'0 returned']);
+    assert.equal(analyze(events,samples.filter(e=>e.cycle!==4))[0].flagged,false);
+    assert.match(await send('SIM5'),/egr-reference/);
+    assert.match(await send('07'),/47 00/);
+    assert.match(await send('SIM6'),/egr-restricted/);
+    assert.match(await send('SIM0'),new RegExp(scenario));
+    console.log('PASS',scenario,result.peak,'consecutive deviations');
+    continue;
+   }
    await OBD.scan(send,e=>events.push(e),{parse,cycles:2,onSample:e=>samples.push(e)});
    await Advanced.identify(send,e=>events.push(e),OBD.frames,true);
    const event=cmd=>events.find(e=>e.cmd===cmd);

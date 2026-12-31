@@ -1,7 +1,7 @@
 'use strict';
 const {spawn}=require('node:child_process');
 const path=require('node:path'),fs=require('node:fs');
-const scenarios=['normal','fault','missing','broken-vin'];
+const scenarios=['normal','fault','missing','broken-vin','egr-reference','egr-restricted'];
 function launch(scenario){
  if(!scenarios.includes(scenario))throw Error('Unknown scenario');
  const win=process.platform==='win32';

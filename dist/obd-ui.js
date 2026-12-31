@@ -8,6 +8,12 @@ function labelLab(name){
 }
 if(virtual){
  labelLab('python-can');
+ el('labControls').hidden=false;
+ el('cycles').value='5';
+ el('scenario').onchange=()=>{
+  if(Number(el('scenario').value)>=5)el('cycles').value='5';
+  say('Run a scan to replace the previous results.');
+ };
  el('start').textContent='Run virtual scan';
  el('adapterTitle').textContent='Virtual ELM327';
  el('adapterHelp').textContent='Two virtual ECUs · profile 6 · no USB connection required.';
@@ -51,6 +57,7 @@ el('stop').onclick=()=>abort?.abort();
 async function run(){
  if(active)return;
  let port,reader,writer,opened=false;
+ el('scenario').disabled=true;el('finding').replaceChildren();
  active=true;abort=new AbortController();const signal=abort.signal;
  const baudRate=Number(el('baud').value),profile=el('protocol').value;
  for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=true;
@@ -77,7 +84,7 @@ async function run(){
    if(!(uds&&profile==='6'&&(['ATSH7E0','ATSH7DF','1902FF'].includes(cmd)||Object.keys(Advanced.ids).some(id=>cmd==='22'+id)))&&!setup.includes(cmd)&&!/^(?:0[37A]|02[0-9A-F]{2}00)$/.test(cmd)&&!/^(01|06|09)[0-9A-F]{2}$/.test(cmd))throw Error('Request blocked');
    say('Reading '+cmd+' · '+capture.events.length+' requests logged');
    if(virtual){
-    const reply=await fetch('/api/sim',{method:'POST',headers:{'X-ELM':cmd},signal});
+    const reply=await fetch('/api/sim',{method:'POST',headers:{'X-ELM':cmd==='ATZ'?'SIM'+el('scenario').value:cmd},signal});
     if(!reply.ok)throw Error('Emulator unavailable. Check Python dependencies and npm run sim.');
     return reply.text()
    }
@@ -106,7 +113,7 @@ async function run(){
    if(cmd==='ATZ'?!/ELM327|OBDLink|STN\d/i.test(response):!/(^|[\r\n])OK$/i.test(response))throw Error('Adapter setup failed at '+cmd)
   }
   await OBD.scan(send,e=>{capture.events.push(e);if(capture.events.length%5===1)draw()},{
-   profile,parse,cycles:capture.cycles,onSample:e=>{
+   profile,parse,refreshPending:virtual,cycles:capture.cycles,onSample:e=>{
     capture.samples.push(e);say('Sweep '+e.cycle+' / '+capture.cycles+' · '+capture.samples.length+' requests recorded')
    }
   });
@@ -120,6 +127,10 @@ async function run(){
     return response
    },e=>capture.events.push(e),OBD.frames,true)
   }
+  if(virtual){
+   capture.airpath=airpath(capture.events,capture.samples);
+   for(const report of capture.airpath)showAirpath(report);
+  }
   capture.status='Scan finished. Review coverage and missing replies below.';
  }catch(e){
   const error=signal.aborted?'Stopped by user':e.name==='NotFoundError'?'No port selected':e.message;
@@ -129,7 +140,7 @@ async function run(){
   reader?.releaseLock();writer?.releaseLock();
   let closed=true;if(opened)try{await port.close()}catch{closed=false}
   if(port&&capture){capture.ended=new Date().toISOString();say(capture.status+(closed?' · Disconnected':' · Verify adapter disconnect'));el('save').disabled=false;draw();showHistory()}
-  active=false;el('stop').hidden=true;for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=false;if(virtual)el('baud').disabled=el('protocol').disabled=true;syncProfile();
+  el('scenario').disabled=false;active=false;el('stop').hidden=true;for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=false;if(virtual)el('baud').disabled=el('protocol').disabled=true;syncProfile();
  }
 }
 el('start').onclick=run;
@@ -166,3 +177,24 @@ function showHistory(){
 }
 
 syncProfile();
+
+function showAirpath({ecu,points,peak,flagged}){
+ const card=node('article','');
+ const title=flagged?'Possible insufficient EGR flow':points.length<6?'Collect at least five extra sweeps':'No sustained EGR pattern detected';
+ card.append(node('h3',ecu+' · '+title));
+ card.append(node('p','Exhaust gas recirculation (EGR) returns some exhaust to the intake. At steady speed, reduced recirculation can leave more room for fresh air.'));
+ const table=node('table','');table.style.cssText='width:100%;text-align:right;font-size:0.86rem';
+ const head=table.createTHead().insertRow();
+ for(const title of ['Step','rpm','Fresh g/s','EGR %','Error %'])head.append(node('th',title));
+ const body=table.createTBody();
+ for(const p of points){
+  const row=body.insertRow();
+  for(const v of [p.cycle,p['010C'],p['0110'],p['012C'],p['012D']])row.insertCell().textContent=v;
+ }
+ const wrap=node('div','');wrap.style.overflowX='auto';wrap.append(table);card.append(wrap);
+ card.append(node('p','Longest run of negative EGR error (−30% or below) with fresh airflow up at least 5% from baseline, similar RPM and equal or higher EGR command: '+peak+' sweeps. Three trigger this training rule.'));
+ if(flagged)card.append(node('p','Compare valve feedback with the command and verify airflow readings. A restricted passage, sticking valve or sensor bias could produce this pattern. The readings alone cannot identify a failed part.'));
+ const codes=capture.events.filter(e=>e.cmd==='07').map(e=>e.rows.find(r=>r.ecu===ecu)?.value??'Unknown');
+ card.append(node('strong','Pending codes · '+codes.join(' → ')));
+ el('finding').append(card);
+}

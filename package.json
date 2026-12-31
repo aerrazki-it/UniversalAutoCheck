@@ -1,1 +1,13 @@
-{"name":"universal-autocheck","private":true,"version":"0.14.0","scripts":{"sim":"node server.cjs --simulate","test:sim":"node simulator/check.cjs","start":"node server.cjs","test":"node --test"},"engines":{"node":">=20"}}
+{
+  "name": "universal-autocheck",
+  "private": true,
+  "version": "0.15.0",
+  "scripts": {
+    "start": "node server.cjs --simulate --open",
+    "usb": "node server.cjs --open",
+    "sim": "node server.cjs --simulate",
+    "test:sim": "node simulator/setup.cjs && node simulator/check.cjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" }
+}

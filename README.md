@@ -1,8 +1,21 @@
 # Universal AutoCheck
 Personal, read-only OBD-II scanner and hybrid log workbench. Experimental. No hardware validation yet.
 
-## Run
-Use Node.js 22 or 24. No npm dependencies are required. Run `npm test` and `npm start` in the extracted project. Open http://127.0.0.1:8777/obd.html in desktop Chrome or Edge. Windows users can double-click Start.cmd after installing Node.
+## Run with one command
+
+Install Node.js 22 or 24 and Python 3.11 or 3.12 with pip and venv. From the repository root:
+
+```sh
+npm start
+```
+
+The first launch creates a project-local .venv and installs simulator/requirements.txt (internet required on first install). Subsequent launches check the installed versions and reuse them. No activation, npm install or COM pair is required. On Windows the launcher opens your default browser. You can also double-click Start.cmd. Ctrl+C stops the server.
+
+- Simulator: http://127.0.0.1:8777/obd.html — check the orange banner and click Run virtual scan.
+- Hardware: choose Open USB scanner or open http://127.0.0.1:8777/usb.html in desktop Chrome or Edge. This page uses Web Serial. No automatic connection.
+- USB only without Python: npm run usb. Stop any other server first.
+- Fault simulation: npm start -- --scenario=fault. Other choices are normal, missing and broken-vin.
+- Tests: npm test and npm run test:sim.
 
 ## Without a car
 In Advanced measurements, select dist/example.csv. This is synthetic data from three fictional blocks. Click a block for its trace. Jump to row 3 for the 0.42 V spread. Row 4 contains missing data. The simulation in /index.html is entirely separate. PROTOTYPE.md describes only that demo.
@@ -21,7 +34,7 @@ Under Vehicle capture choose one scan or up to 10 additional sweeps. These repea
 The optional 7E0 identification path also asks for UDS DTC status (19 02 FF) after identification completes. It stops on denial. Only enable this on the documented address/profile described above. Hex UDS identifiers require matching manufacturer documentation. Mode 06 test values and limits remain raw hex until the scale is known. Incomplete emissions readiness does not establish a vehicle fault. No new OEM battery, TPMS or mileage access is implied.
 
 ## v0.13 — local protocol backend
-Run npm start. Open http://127.0.0.1:8777/protocols.html for editable recording examples, or /obd.html for USB acquisition. Web Serial still owns the port. On localhost the OBD scan posts ELM replies to the Node decoder. Optional UDS identification is still parsed in the browser. The server binds to loopback and has no remote vehicle command endpoint. The static demo alone cannot run the Node API.
+Run npm start. Open http://127.0.0.1:8777/protocols.html for editable recording examples, or /usb.html for USB acquisition. Web Serial still owns the port. On localhost the OBD scan posts ELM replies to the Node decoder. Optional UDS identification is still parsed in the browser. The server binds to loopback and has no remote vehicle command endpoint. The static demo alone cannot run the Node API.
 
 - GET /api/protocols lists live profiles, recording formats and unimplemented paths.
 - POST /api/decode accepts application/json up to 256 KiB. For example, {"protocol":"obd","data":"41 0C 1A F8"} returns 1726 rpm. Values come from supplied bytes. The API does not save records.
@@ -31,16 +44,7 @@ Run npm start. Open http://127.0.0.1:8777/protocols.html for editable recording 
 - No TPMS radio, OEM battery/mileage definitions, vehicle Ethernet driver, FlexRay, MOST, direct sensor-bus or calibration access is included. These are explicitly unavailable in the capability list.
 
 ## v0.14 — Python virtual CAN lab (no vehicle required)
-Windows PowerShell, Node 22 or 24 and Python 3.11 or 3.12. From the repo root:
-
-```powershell
-py -m venv .venv
-.venv\Scripts\python.exe -m pip install -r simulator\requirements.txt
-npm run test:sim
-npm run sim
-```
-
-On Linux/macOS use python3 -m venv .venv and .venv/bin/python -m pip install -r simulator/requirements.txt. The Node bridge automatically selects this environment. Stop any previous scanner server on port 8777 first. Open http://127.0.0.1:8777/obd.html and verify the orange SIMULATION label. Select 2 sweeps and Run virtual scan. First RPM is 1726, then 1776 and 1826. Try UDS identification on the simulated profile. Use one tab per server.
+Open http://127.0.0.1:8777/obd.html after npm start and verify the orange SIMULATION label. Select 2 sweeps and Run virtual scan. First RPM is 1726, then 1776 and 1826. Try UDS identification on the simulated profile. Use one tab per server.
 
 Stop with Ctrl+C and run npm run sim -- --scenario=fault for P0123, missing for a silent 7E9 RPM reply or broken-vin for a sequence error. Set $env:UAC_TRACE="1" in PowerShell before launching to print the virtual CAN frames, including ISO-TP flow control. No COM drivers or real serial access in this mode.
 
@@ -49,6 +53,6 @@ Use an existing paired virtual null-modem connection, e.g. COM5 ↔ COM6. Never 
 ```powershell
 .venv\Scripts\python.exe simulator\elm.py --port COM5 --scenario fault
 ```
-In another terminal run npm start, reload /obd.html in Chrome/Edge, select 38400 and 11-bit 500 kbit/s, then Connect & scan on COM6. The simulation banner appears after ATZ identifies UAC-SIM. COM names are examples. A pair must exist and both endpoints must be accessible. No third-party ELM emulator is needed.
+In another terminal run npm run usb, reload /usb.html in Chrome/Edge, select 38400 and 11-bit 500 kbit/s, then Connect & scan on COM6. The simulation banner appears after ATZ identifies UAC-SIM. COM names are examples. A pair must exist and both endpoints must be accessible. No third-party ELM emulator is needed.
 
 The Python process contains two python-can virtual bus endpoints, one adapter and one vehicle modelling two responder IDs. It implements only the scanner's own ELM command subset, fixed synthetic fixtures and simplified ISO-TP. This tests scanner logic, not real bus timing, electrical behaviour, USB drivers or Toyota-specific coverage.

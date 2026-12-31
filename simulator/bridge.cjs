@@ -6,7 +6,7 @@ function launch(scenario){
  if(!scenarios.includes(scenario))throw Error('Unknown scenario');
  const win=process.platform==='win32';
  const venv=path.join(__dirname,'..','.venv',win?'Scripts/python.exe':'bin/python');
- const child=spawn(fs.existsSync(venv)?venv:win?'python':'python3',[path.join(__dirname,'elm.py'),'--scenario',scenario],{stdio:['pipe','pipe','inherit']});
+ const child=spawn(fs.existsSync(venv)?venv:win?'python':'python3',['-I',path.join(__dirname,'elm.py'),'--scenario',scenario],{stdio:['pipe','pipe','inherit']});
  let pending,buffer='',closed=false;
  function finish(err,value){
   if(!pending)return;

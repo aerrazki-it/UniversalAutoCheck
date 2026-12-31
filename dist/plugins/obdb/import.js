@@ -20,7 +20,7 @@ function installOBDb(registry){
     }
     if(f.map!==undefined&&(!f.map||typeof f.map!=='object'||Array.isArray(f.map))){skipped++;continue}
     const labels=f.map?Object.fromEntries(Object.entries(f.map).map(([k,v])=>[k,v?.description||v?.value])):undefined;
-    rules.push({signed:f.sign,labels,note:'Request '+c.hdr+(c.dbgfilter?' · debug filter '+JSON.stringify(c.dbgfilter):''),ecu:c.rax,cmd:service+pid,id:s.id,name:s.name,unit:f.unit,bit:f.bix,bits:f.len,mul:f.mul,div:f.div,add:f.add});
+    rules.push({description:typeof s.description==='string'?s.description.slice(0,1200):undefined,signed:f.sign,labels,note:'Request '+c.hdr+(c.dbgfilter?' · debug filter '+JSON.stringify(c.dbgfilter):''),ecu:c.rax,cmd:service+pid,id:s.id,name:s.name,unit:f.unit,bit:f.bix,bits:f.len,mul:f.mul,div:f.div,add:f.add});
    }
   }
   return {rules,partial:true,skipped};

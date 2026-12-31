@@ -3,9 +3,23 @@
 body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header,.line{justify-content:space-between}header{padding:10px 0 22px}label{flex:1 1 140px;font-size:13px;color:var(--muted)}select,input{width:100%;padding:10px;border:1px solid var(--line);background:var(--panel2);border-radius:8px;color:var(--text)}select{margin-top:6px}h1{font-size:26px}section{margin:16px 0}small,p,summary{color:var(--muted)}summary{cursor:pointer;padding:10px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}article{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}article strong,#info,header b{color:var(--accent)}#info{margin-top:15px}#message{padding:12px;background:var(--panel2);border-radius:9px}#results{margin-top:10px}button[hidden]{display:none}.controls{margin:14px 0}a{text-decoration:none}
 
 #results h4{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 10px;font-size:16px}
-#results code{font:600 12px monospace;padding:3px 7px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--accent)}
+#results .code-chip{cursor:pointer;min-height:32px;font:600 12px monospace;padding:3px 7px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--accent)}
 #results .line{padding:6px 0}#results strong{max-width:100%;overflow-wrap:anywhere}
 #results .issue{color:#ffb65f}#results details{font-size:13px}#results summary{padding:7px 0}
+
+.lesson{background:var(--panel2);border-radius:10px;padding:0 12px;margin:8px 0;overflow-wrap:anywhere}
+#results .lesson summary,.lesson summary{padding:12px 0;color:var(--accent);font-weight:600}
+.lesson[open]{padding-bottom:14px}.lesson p{margin:8px 0 12px;line-height:1.5}.lesson small,.lesson output,.matched strong{display:block;margin-top:8px}
+.lesson button{min-height:42px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit;cursor:pointer;white-space:normal}
+.lesson button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.signal-path,.junction{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.example-circuit{display:grid;justify-items:start;margin:14px 0}
+.example-circuit>button,.junction>*:first-child{width:130px;text-align:center}
+.example-circuit>*+*{position:relative;margin-top:16px}
+.example-circuit>*+*:before{content:'';position:absolute;height:16px;width:2px;background:var(--accent);left:64px;top:-17px}
+.junction{display:grid;grid-template-columns:130px auto minmax(0,1fr);max-width:100%}
+.lesson input[type=range]{padding:0;accent-color:var(--accent);min-height:36px}
+.matched{margin-top:12px;border-top:1px solid var(--line)}
 </style>
 <header><b>∿ Universal AutoCheck</b><a href="./index.html">Back to simulation</a></header>
 <div id="simLabel" hidden style="background:#ffae54;color:#241604;padding:12px;font-weight:bold;position:sticky;top:0;z-index:5"></div><h1>Vehicle capture</h1><p>Read-only OBD-II · <a href="./protocols.html">Protocol workbench</a> · <a href="./catalog.html">Diagnostic library</a></p>
@@ -35,7 +49,9 @@ body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:fle
 <details><summary>How to capture advanced data</summary><p>In VCDS select a controller, open Advanced Measuring Values, select related readings, then use Log and save one CSV per recording. For a Tiguan diesel, look for requested and actual EGR position plus engine speed. For a hybrid, use a compatible diagnostic tool to export block voltage, current and temperature if available.</p><p>The chart uses row order. Timestamps can differ between channels. Missing readings appear as gaps. Check labels and units before comparing results.</p></details></section>
 <section class="card"><div class="line"><h2>Capture log</h2><button id="save" disabled>Export JSON</button></div>
 <p>Stored in this tab until you leave or start another scan. Exported data can include the VIN.</p>
+<label>Learning guide · optional saved definitions<select id="guideSource"></select></label>
+<small>Choose a matching vehicle and ECU variant from the <a href="./catalog.html" target="_blank" rel="noopener">diagnostic library</a>. Expand a code to explore its signal path. Diagrams are generic examples.</small>
 <div id="info"></div><div id="coverage"></div>
 <div id="history" hidden><h3>Recorded readings</h3><label>ECU and signal<select id="trace"></select></label><div id="samples"></div></div><div class="controls"><label>Find a signal or ECU<input type="search" id="query" placeholder="Engine speed, P0401, 7E8…"></label><label>Show<select id="filter"><option value="">All responses</option><option value="decoded">Decoded</option><option value="raw">Raw data</option><option value="error">Issues</option><option value="mask">Support masks</option></select></label></div>
 <div id="results"></div></section>
-<script src="obd.js"></script><script src="advanced.js"></script><script src="airpath.js"></script><script src="labels.js"></script><script src="vehicle-reads.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>
+<script src="obd.js"></script><script src="advanced.js"></script><script src="airpath.js"></script><script src="labels.js"></script><script src="vehicle-reads.js"></script><script src="catalog.js"></script><script src="learn.js"></script><script src="learn-ui.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>

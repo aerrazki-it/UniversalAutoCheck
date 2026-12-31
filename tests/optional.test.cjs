@@ -23,11 +23,12 @@ if(require('node:fs').existsSync(require('node:path').join(__dirname,path))){
   const C=require('../dist/catalog.js');
   require(path)(C);
   const commands=[{hdr:'700',rax:'708',cmd:{'22':'0103'},signals:[
-   {id:'u',name:'Unit',fmt:{len:8,map:{1:{description:'Kilometres'},2:{value:'MI'}}}},
+   {id:'u',name:'Unit',description:'Distance unit',fmt:{len:8,map:{1:{description:'Kilometres'},2:{value:'MI'}}}},
    {id:'s',name:'Offset',fmt:{len:8,bix:8,sign:true,div:2}}
   ]}];
   const {rules}=C.prepare('obdb',{commands},'test','rev');
   C.providers.delete('obdb');
+  assert.equal(rules[0].description,'Distance unit');
   assert.equal(C.decode(rules[0],[1]),'Kilometres');
   assert.equal(C.decode(rules[0],[3]),null);
   assert.equal(C.decode(rules[1],[0,254]),-1);

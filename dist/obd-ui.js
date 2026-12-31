@@ -43,7 +43,8 @@ function draw(){
   const shown=event.rows.filter(r=>!filter||filter==='error'||r.kind===filter);
   if(!shown.length&&filter&&filter!=='error')continue;
   const heading=node('h4',requestLabel(event.cmd));
-  heading.append(node('code',event.cmd));a.append(heading);
+  const chip=node('button',event.cmd);chip.type='button';chip.className='code-chip';chip.setAttribute('aria-label','Explain '+event.cmd);
+  heading.append(chip);a.append(heading);
   for(const r of shown){
    const line=node('div','');line.className='line';
    let label=ecuName(r.ecu),value=Labels.value(r.value);
@@ -60,6 +61,7 @@ function draw(){
    const issue=node('p',event.rows.length?'Some replies are missing or invalid':'No usable reply for this request');
    issue.className='issue';a.append(issue);
   }
+  Guide.append(a,event,shown,virtual);
   const d=node('details','');d.append(node('summary','Technical details · '+event.time.slice(11,19)+' UTC'));
   d.append(node('small',OBD.modes[event.mode]+' · '+event.cmd));
   for(const r of shown)d.append(node('p',r.ecu+' · '+r.name+' · '+r.value));
@@ -69,6 +71,7 @@ function draw(){
  }
  el('results').replaceChildren(list.childNodes.length?list:node('p',events.length?'No matching records.':'No vehicle data yet.'));
 }
+Guide.setup(draw);
 el('query').oninput=el('filter').onchange=draw;
 el('save').onclick=()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(capture,null,2)],{type:'application/json'}));a.download=(capture.source==='simulation'?'simulation-':'vehicle-')+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
@@ -236,5 +239,6 @@ function showAirpath({ecu,points,peak,flagged}){
  if(flagged)card.append(node('p','Compare valve feedback with the command and verify airflow readings. A restricted passage, sticking valve or sensor bias could produce this pattern. The readings alone cannot identify a failed part.'));
  const codes=capture.events.filter(e=>e.cmd==='07').map(e=>e.rows.find(r=>r.ecu===ecu)?.value??'Unknown');
  card.append(node('strong','Pending codes · '+codes.map(Labels.value).join(' → ')));
+ if(codes.includes('P0401'))card.append(Guide.guide('P0401','Explore P0401 · EGR system'));
  el('finding').append(card);
 }

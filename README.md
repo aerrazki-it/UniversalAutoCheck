@@ -80,3 +80,13 @@ Run npm start, keep the RAV4 training option checked and run a virtual scan. Thi
 Export a scan and load it in Diagnostic library with the same profile label as your local RAV4 signalset. Use a new reference when reimporting old definitions to pick up lookup tables and signed fields. Imported definitions never authorise transmissions.
 
 Training field layout and scaling for 220103 and 221002 adapted from [OBDb Toyota RAV4 contributors](https://github.com/OBDb/Toyota-RAV4/blob/main/signalsets/v3/default.json) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Adapted field definitions retain that licence. Example measurements are synthetic.
+
+## Learning guide (v0.20)
+Tap a request code or its Explain row in the capture log. Faults in a multi-code response have individual explanations. Select a component to explore the typical signal path. Try 0105 for a thermistor voltage divider or P0123 in the throttle fault scenario for a position sensor. Sliders change teaching examples only. The examples are conceptual and do not provide vehicle pinouts or test specifications.
+
+Select a saved definition batch under Learning guide to display matching controller and command definitions alongside the lesson. Check the vehicle variant yourself. OBDb descriptions are shown where supplied. Reimport older batches with a new revision to preserve descriptions. Built-in lessons live independently of plugins. No requests or exported measurements change.
+
+Background reading from HELLA Tech World
+- [Coolant temperature sensor](https://www.hella.com/techworld/uk/technical/sensors-and-actuators/test-coolant-temperature-sensor/)
+- [Throttle potentiometer](https://www.hella.com/techworld/en/technical/sensors-and-actuators/throttle-potentiometer/)
+- [EGR](https://www.hella.com/techworld/en/technical/car-electronics-and-electrics/exhaust-gas-recirculation/)

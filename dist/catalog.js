@@ -80,6 +80,7 @@ const Catalog=(()=>{
    try{rule=normalize(item)}catch(err){if(!result.partial)throw err;skipped++;continue}
    const key=[rule.ecu,rule.cmd,rule.id].join('/');
    if(seen.has(key))throw Error('Duplicate definition: '+key);
+   if(item.description?.trim())rule.description=clean(item.description,1200);
    if(item.note)rule.note=clean(item.note,500);
    seen.add(key);rules.push(rule);
   }

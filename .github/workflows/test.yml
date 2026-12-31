@@ -19,3 +19,9 @@ jobs:
       - run: npm test
       - run: node simulator/smoke.cjs
       - run: npm run test:sim
+      - if: runner.os == 'Linux'
+        run: npm install --ignore-scripts --no-save --package-lock=false playwright-core@1.51.1
+      - if: runner.os == 'Linux'
+        run: node simulator/smoke.cjs
+        env:
+          UAC_BROWSER: '1'

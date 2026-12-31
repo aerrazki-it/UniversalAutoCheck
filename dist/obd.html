@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vehicle capture · Universal AutoCheck</title><link rel="stylesheet" href="style.css">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scanner · Universal AutoCheck</title><link rel="stylesheet" href="style.css">
 <style>
 body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header,.line{justify-content:space-between}header{padding:10px 0 22px}label{flex:1 1 140px;font-size:13px;color:var(--muted)}select,input{width:100%;padding:10px;border:1px solid var(--line);background:var(--panel2);border-radius:8px;color:var(--text)}select{margin-top:6px}h1{font-size:26px}section{margin:16px 0}small,p,summary{color:var(--muted)}summary{cursor:pointer;padding:10px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}article{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}article strong,#info,header b{color:var(--accent)}#info{margin-top:15px}#message{padding:12px;background:var(--panel2);border-radius:9px}#results{margin-top:10px}button[hidden]{display:none}.controls{margin:14px 0}a{text-decoration:none}
 
@@ -20,38 +20,48 @@ body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:fle
 .junction{display:grid;grid-template-columns:130px auto minmax(0,1fr);max-width:100%}
 .lesson input[type=range]{padding:0;accent-color:var(--accent);min-height:36px}
 .matched{margin-top:12px;border-top:1px solid var(--line)}
-</style>
-<header><b>∿ Universal AutoCheck</b><a href="./index.html">Back to simulation</a></header>
-<div id="simLabel" hidden style="background:#ffae54;color:#241604;padding:12px;font-weight:bold;position:sticky;top:0;z-index:5"></div><h1>Vehicle capture</h1><p>Read-only OBD-II · <a href="./protocols.html">Protocol workbench</a> · <a href="./catalog.html">Diagnostic library</a></p>
+</style><link rel="stylesheet" href="workspace.css">
+<div id="simLabel" hidden></div>
+<header><b>∿ Universal AutoCheck</b><a href="#tools">Tools &amp; exercises</a></header>
+<h1 id="currentVehicle">USB vehicle scan</h1>
+<p id="scope">The scanner reads the connected vehicle. No simulation profile is applied.</p>
 <section class="card"><h2 id="adapterTitle">USB adapter</h2><p id="adapterHelp">Park the vehicle, switch the ignition on and connect an ELM327-compatible serial adapter. Select its serial speed and the vehicle’s documented protocol.</p>
-<div id="labControls" hidden><label>Vehicle scenario<select id="scenario">
-<option value="0">Startup profile</option><option value="5">EGR · reference drive</option>
+<div id="labControls" hidden>
+<div class="controls"><label>Training vehicle<select id="vehicle"></select></label><label>Test scenario<select id="scenario">
+<option value="5">EGR · reference drive</option>
 <option value="6">EGR · progressive restriction</option><option value="1">Normal</option>
 <option value="2">Throttle fault</option><option value="3">Missing reply</option><option value="4">Broken VIN</option>
-</select></label><small>Each EGR sweep advances one operating point at steady speed. Use at least five extra sweeps.</small>
-<label style="display:block;padding:10px 0"><input id="vehicleReads" type="checkbox" checked style="width:auto"> RAV4 training profile · odometer and 12 V system</label></div>
-<div class="controls"><label>Adapter speed<select id="baud"><option>38400</option><option>115200</option><option>9600</option><option>57600</option><option>230400</option></select></label>
+</select></label></div><p id="scenarioHelp"></p>
+<label id="extras"><input id="vehicleReads" type="checkbox" checked style="width:auto"> Include odometer and 12 V supply readings</label></div>
+<div class="controls" id="serialSettings"><label>Adapter speed<select id="baud"><option>38400</option><option>115200</option><option>9600</option><option>57600</option><option>230400</option></select></label>
 <label>Vehicle protocol<select id="protocol"><option value="6">11-bit · 500 kbit/s</option><option value="7">29-bit · 500 kbit/s</option><option value="8">11-bit · 250 kbit/s</option><option value="9">29-bit · 250 kbit/s</option>
 <option value="1">J1850 PWM</option><option value="2">J1850 VPW</option><option value="3">ISO 9141-2</option><option value="4">KWP2000 · slow init</option><option value="5">KWP2000 · fast init</option></select></label></div>
 <p id="legacy" hidden>Legacy profile · current data, freeze frame 0 and stored or pending codes only. Replies are unattributed. Multiple ECUs may respond. Check adapter support first.</p>
-<label style="display:block;padding:12px 0;color:var(--text)"><input id="uds" type="checkbox" style="width:auto"> Include UDS identification and fault status · 7E0 → 7E8</label><small>Only enable for a documented 11-bit 500 kbit/s powertrain controller at this address. Reads VIN, part, software, hardware and serial identifiers, then requests fault status if identification completes.</small>
-<div class="controls"><label>Additional current-data sweeps<select id="cycles"><option value="0">One scan only</option><option value="2">2 extra sweeps</option><option value="5">5 extra sweeps</option><option value="10">10 extra sweeps</option></select></label></div><small>Each sweep reads the advertised current parameters in sequence. Timestamps vary by signal.</small>
+<details><summary>Scan options · extra readings and controller identification</summary><label style="display:block;padding:12px 0;color:var(--text)"><input id="uds" type="checkbox" style="width:auto"> Include UDS identification and fault status · 7E0 → 7E8</label><small>Only enable for a documented 11-bit 500 kbit/s powertrain controller at this address. Reads VIN, part, software, hardware and serial identifiers, then requests fault status if identification completes.</small>
+<div class="controls"><label>Additional current-data sweeps<select id="cycles"><option value="0">One scan only</option><option value="2">2 extra sweeps</option><option value="5">5 extra sweeps</option><option value="10">10 extra sweeps</option></select></label></div><small>Each sweep reads the advertised current parameters in sequence. Timestamps vary by signal. Five extra sweeps let the EGR training test compare changes in airflow.</small></details>
 <div class="controls"><button class="primary" id="start">Connect &amp; scan</button><button id="stop" hidden>Stop scan</button></div>
-<div role="status" id="message">Disconnected</div><div id="finding" aria-live="polite"></div>
+<div role="status" id="message">Disconnected</div><div id="faults" aria-live="polite"></div><div id="finding" aria-live="polite"></div>
 <details><summary>What can this scan read?</summary><p>Current parameters, stored, pending and permanent trouble codes, vehicle information, freeze frame 0 and on-board monitor results. CAN responses are grouped by ID. Undecoded responses are preserved as hex.</p><p>Manufacturer-specific systems such as TPMS, individual hybrid cells, ABS and airbag modules are outside this scan. A missing response leaves the system unverified.</p></details>
 </section>
-<section class="card"><div class="line"><h2>Advanced measurements</h2><a href="https://www.ross-tech.com/vcds/tour/adv-meas-blocks.php" target="_blank" rel="noopener">VCDS guide ↗</a></div>
+<section class="card"><div class="line"><h2>Readings and codes</h2><button id="save" disabled>Export JSON</button></div>
+<p>Expand a code to learn how the component works. Export JSON saves the scan, including any vehicle identification number, to a file.</p>
+<label>Learning guide · optional saved definitions<select id="guideSource"></select></label>
+<small>Choose a matching vehicle and ECU variant from the <a href="./catalog.html" target="_blank" rel="noopener">diagnostic library</a>. Expand a code to explore its signal path. Diagrams are generic examples.</small>
+<div id="info"></div><details><summary>Controller coverage · which requests received replies?</summary><div id="coverage"></div></details>
+<div id="history" hidden><h3>Recorded readings</h3><label>ECU and signal<select id="trace"></select></label><div id="samples"></div></div><div class="controls"><label>Find a signal or ECU<input type="search" id="query" placeholder="Engine speed, P0401, 7E8…"></label><label>Show<select id="filter"><option value="">All responses</option><option value="decoded">Decoded</option><option value="raw">Raw data</option><option value="error">Issues</option><option value="mask">Support masks</option></select></label></div>
+<div id="results"></div></section>
+<section class="card" id="tools"><h2>Tools and exercises</h2>
+<nav class="toolbox">
+<a href="./catalog.html">Diagnostic library<small>Import signal definitions and compare them with recorded scans.</small></a>
+<a href="./protocols.html">Protocol workbench<small>Decode a recorded message and inspect its bytes offline.</small></a>
+<a href="./practice.html" id="practice">Practice exercises<small>Explore components, tyres and batteries using separate examples for your chosen training model.</small></a>
+</nav></section>
+<details class="card"><summary>Measurement logs · chart a CSV or compare battery blocks</summary><section class="card"><div class="line"><h2>Advanced measurements</h2><a href="https://www.ross-tech.com/vcds/tour/adv-meas-blocks.php" target="_blank" rel="noopener">VCDS guide ↗</a></div>
 <p>Import a VCDS measurement log or a CSV with one header row and numeric samples. This file stays in your browser, separate from the USB scan.</p>
 <input type="file" id="csv" accept=".csv,.tsv,.txt" aria-label="Import measurement log">
 <p><a href="example.csv" download>Example CSV · synthetic readings</a></p><div id="logStatus" role="status"></div><div id="analysis" hidden><div id="hybridPanel" hidden></div><label>Recorded channel<select id="channel"></select></label>
 <div id="stats" class="line"></div><canvas id="plot" width="1200" height="240" style="width:100%;background:var(--bg);border-radius:10px"></canvas>
 <label>Sample number<input type="range" min="1" id="sample"></label><div id="point"></div><button id="clearLog">Remove log</button></div>
-<details><summary>How to capture advanced data</summary><p>In VCDS select a controller, open Advanced Measuring Values, select related readings, then use Log and save one CSV per recording. For a Tiguan diesel, look for requested and actual EGR position plus engine speed. For a hybrid, use a compatible diagnostic tool to export block voltage, current and temperature if available.</p><p>The chart uses row order. Timestamps can differ between channels. Missing readings appear as gaps. Check labels and units before comparing results.</p></details></section>
-<section class="card"><div class="line"><h2>Capture log</h2><button id="save" disabled>Export JSON</button></div>
-<p>Stored in this tab until you leave or start another scan. Exported data can include the VIN.</p>
-<label>Learning guide · optional saved definitions<select id="guideSource"></select></label>
-<small>Choose a matching vehicle and ECU variant from the <a href="./catalog.html" target="_blank" rel="noopener">diagnostic library</a>. Expand a code to explore its signal path. Diagrams are generic examples.</small>
-<div id="info"></div><div id="coverage"></div>
-<div id="history" hidden><h3>Recorded readings</h3><label>ECU and signal<select id="trace"></select></label><div id="samples"></div></div><div class="controls"><label>Find a signal or ECU<input type="search" id="query" placeholder="Engine speed, P0401, 7E8…"></label><label>Show<select id="filter"><option value="">All responses</option><option value="decoded">Decoded</option><option value="raw">Raw data</option><option value="error">Issues</option><option value="mask">Support masks</option></select></label></div>
-<div id="results"></div></section>
-<script src="obd.js"></script><script src="advanced.js"></script><script src="airpath.js"></script><script src="labels.js"></script><script src="vehicle-reads.js"></script><script src="catalog.js"></script><script src="learn.js"></script><script src="learn-ui.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>
+<details><summary>How to capture advanced data</summary><p>In VCDS select a controller, open Advanced Measuring Values, select related readings, then use Log and save one CSV per recording. For a diesel engine, look for requested and actual EGR position plus engine speed. For a hybrid, use a compatible diagnostic tool to export block voltage, current and temperature if available.</p><p>The chart uses row order. Timestamps can differ between channels. Missing readings appear as gaps. Check labels and units before comparing results.</p></details></section>
+</details>
+<script src="session.js"></script><script src="obd.js"></script><script src="advanced.js"></script><script src="airpath.js"></script><script src="labels.js"></script><script src="vehicle-reads.js"></script><script src="catalog.js"></script><script src="learn.js"></script><script src="learn-ui.js"></script><script src="report.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>

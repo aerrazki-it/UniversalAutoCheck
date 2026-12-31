@@ -1,0 +1,19 @@
+[hidden]{display:none!important}
+body{max-width:880px;padding:0 22px 64px;font-size:16px;line-height:1.62}
+#simLabel{background:#ffae54;color:#241604;padding:10px 18px;text-align:center;font-weight:700;margin:0 -22px 14px}
+header{padding:12px 0;border-bottom:1px solid var(--line)}header b{margin-right:auto;color:var(--accent)}
+h1{font-size:clamp(26px,5vw,36px);margin:30px 0 0;line-height:1.25}
+h2,h3{margin:0 0 12px}#scope{margin:6px 0 26px}
+section.card,details.card{padding:clamp(16px,4vw,30px);margin:24px 0}
+.controls{gap:22px;margin:22px 0;align-items:flex-start}
+label,small{font-size:14px;line-height:1.55}label{display:block;font-weight:600;min-width:0;flex-basis:240px}
+select,input{min-height:44px;font-size:16px;max-width:100%}input[type=checkbox]{min-height:0;accent-color:var(--accent)}
+#extras{padding:10px 0}summary{padding:15px 0;line-height:1.5}
+#start{min-height:50px;padding:12px 28px}#message{padding:16px}#info{margin:22px 0}
+#results article,#finding article{padding:24px 0}#results .line{padding:10px 0}
+#faults article{margin:18px 0;padding:18px;border:1px solid var(--line);border-left:4px solid var(--yellow);border-radius:10px}
+#faults h3{margin-top:24px}#faults p{margin:8px 0}
+.toolbox{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.toolbox a{background:var(--panel2);padding:18px;border-radius:12px;font-weight:700}
+.toolbox small{display:block;margin-top:10px;font-weight:400}
+@media(max-width:550px){#start{width:100%}header{font-size:14px}#results .line strong{width:100%}body{padding-inline:14px}#simLabel{margin-inline:-14px}}

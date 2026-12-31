@@ -1,6 +1,12 @@
 # Universal AutoCheck
 Personal, read-only OBD-II scanner and hybrid log workbench. Experimental. No hardware validation yet.
 
+## Scanner workspace (v0.21)
+
+The server opens one scanner at /, /index.html and /obd.html. The same tab remembers the training model, scenario, options and last virtual report. Changing model clears the previous evidence. Only RAV4 supports the extra two training reads. Other models use generic engine responses. Practice exercises use their own examples. /usb.html never restores training results. USB captures stay in memory, so export before navigating away.
+
+The versioned JSON interface and Windows / Android development instructions are in [API.md](API.md).
+
 ## Run with one command
 
 Install Node.js 22 or 24 and Python 3.11 or 3.12 with pip and venv. From the repository root:
@@ -18,7 +24,7 @@ The first launch creates a project-local .venv and installs simulator/requiremen
 - Tests: npm test and npm run test:sim.
 
 ## Without a car
-In Advanced measurements, select dist/example.csv. This is synthetic data from three fictional blocks. Click a block for its trace. Jump to row 3 for the 0.42 V spread. Row 4 contains missing data. The simulation in /index.html is entirely separate. PROTOTYPE.md describes only that demo.
+In Advanced measurements, select dist/example.csv. This is synthetic data from three fictional blocks. Click a block for its trace. Jump to row 3 for the 0.42 V spread. Row 4 contains missing data. The original illustrative exercises live under /practice.html. They share the training model but use separate example measurements.
 
 ## With a vehicle
 Use only with permission while parked. Use an ELM327-compatible USB serial adapter, its correct baud rate and the documented ISO 15765-4 CAN profile. Select Connect & scan, then the adapter port. Do not guess the protocol. Keep UDS off unless the controller is documented at 7E0/7E8, 11-bit 500 kbit/s. The scan uses service 01, 02 frame zero, 03, 07, 0A, 09 and 06 where supported. Optional UDS reads five identification fields. No ECU programming, clearing codes or actuations. Export before closing the tab. Keep VIN-bearing logs private.
@@ -44,7 +50,7 @@ Run npm start. Open http://127.0.0.1:8777/protocols.html for editable recording 
 - No TPMS radio, OEM battery/mileage definitions, vehicle Ethernet driver, FlexRay, MOST, direct sensor-bus or calibration access is included. These are explicitly unavailable in the capability list.
 
 ## v0.14 — Python virtual CAN lab (no vehicle required)
-Open http://127.0.0.1:8777/obd.html after npm start and verify the orange SIMULATION label. Select 2 sweeps and Run virtual scan. First RPM is 1726, then 1776 and 1826. Try UDS identification on the simulated profile. Use one tab per server.
+Open http://127.0.0.1:8777/obd.html after npm start and verify the orange SIMULATION label. Select 2 sweeps and Run virtual scan. First RPM is 1726, then 1776 and 1826. Try UDS identification on the simulated profile. Full virtual scans use independent simulator processes.
 
 Stop with Ctrl+C and run npm run sim -- --scenario=fault for P0123, missing for a silent 7E9 RPM reply or broken-vin for a sequence error. Set $env:UAC_TRACE="1" in PowerShell before launching to print the virtual CAN frames, including ISO-TP flow control. No COM drivers or real serial access in this mode.
 
@@ -58,7 +64,7 @@ In another terminal run npm run usb, reload /usb.html in Chrome/Edge, select 384
 The Python process contains two python-can virtual bus endpoints, one adapter and one vehicle modelling two responder IDs. It implements only the scanner's own ELM command subset, fixed synthetic fixtures and simplified ISO-TP. This tests scanner logic, not real bus timing, electrical behaviour, USB drivers or Toyota-specific coverage.
 
 ## EGR training exercise
-Run npm start and select EGR · reference drive, then Run virtual scan. Repeat with EGR · progressive restriction. Keep five extra sweeps. Use one scan tab at a time because the server shares a single emulator. CLI defaults are --scenario=egr-reference or --scenario=egr-restricted.
+Run npm start and select EGR · reference drive, then Run virtual scan. Repeat with EGR · progressive restriction. Keep five extra sweeps. Each full scan starts an isolated emulator. CLI defaults are --scenario=egr-reference or --scenario=egr-restricted.
 
 Each 0101 status poll advances the exercise by one step at fixed engine and road speeds. The virtual ECU derives fresh air and EGR error from a simplified flow balance. Its pending P0401 monitor uses three consecutive errors at or below −35%. The scanner separately checks same-ECU RPM, commanded EGR, error and fresh airflow and reads pending codes again after the sweeps. The report is included in JSON exports. Thresholds are synthetic training assumptions. This exercise has no OEM calibration or physical validation and is disabled for USB scans.
 

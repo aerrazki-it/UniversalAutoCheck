@@ -1,7 +1,7 @@
 {
   "name": "universal-autocheck",
   "private": true,
-  "version": "0.20.0",
+  "version": "0.21.0",
   "scripts": {
     "start": "node server.cjs --simulate --open",
     "usb": "node server.cjs --open",

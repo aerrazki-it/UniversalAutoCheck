@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Protocol workbench · Universal AutoCheck</title><link rel="stylesheet" href="style.css">
 <style>body{max-width:850px;margin:auto;padding:24px}section{margin:18px 0}textarea,select,pre{background:var(--bg);color:var(--text);width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;margin:8px 0 16px}textarea,pre{font:14px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}h2{font-size:18px}small{color:var(--muted)}a{color:var(--accent)}</style>
-<a href="obd.html">← Vehicle capture</a><h1>Protocol workbench</h1>
+<a href="./index.html" id="back">← Scanner</a><h1>Protocol workbench</h1>
 <section class="card"><h2>Decode a recording</h2><p>Paste one JSON record or edit the example. This runs on your local server and sends nothing to a vehicle.</p>
 <label>Format<select id="format"></select></label>
 <label>Input<textarea rows="8" spellcheck="false" id="input"></textarea></label>
 <button class="primary" id="decode" disabled>Decode</button>
 <pre id="output" aria-live="polite">Waiting for local server…</pre></section>
 <section class="card"><h2>USB adapter profiles</h2><p id="live"></p><h2>Requires additional hardware or definitions</h2><p id="pending"></p><small>Examples are synthetic. Unknown payloads remain hexadecimal.</small></section>
-<script src="protocols.js"></script></html>
+<script src="session.js"></script><script src="back.js"></script><script src="protocols.js"></script></html>

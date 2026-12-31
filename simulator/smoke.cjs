@@ -12,6 +12,15 @@ async function verify(){
  const send=async cmd=>(await fetch(base+'/api/sim',{method:'POST',headers:{Origin:base,'X-ELM':cmd}})).text();
  assert.match(await send('ATZ'),/UAC-SIM normal/);
  assert.match(await send('010C'),/7E8 04 41 0C 1A F8/);
+ for(const path of ['/','/index.html'])assert.equal(await (await fetch(base+path)).text(),sim);
+ const scan=body=>fetch(base+'/api/v1/scans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const [rav,tig]=await Promise.all([{vehicle:'rav4',scenario:'normal'},{vehicle:'tiguan',scenario:'egr-restricted'}].map(async v=>(await scan(v)).json()));
+ assert.ok(rav.events.some(e=>e.cmd==='220103'));
+ assert.equal(rav.summary.faults.length,0);
+ assert.equal(tig.vehicle,'tiguan');assert.ok(!tig.events.some(e=>e.cmd==='220103'));
+ assert.equal(tig.summary.faults[0].code,'P0401');
+ assert.equal((await scan({vehicle:'prius',vehicleReads:true})).status,400);
+ if(process.env.UAC_BROWSER)await require('./browser.cjs')(base);
  console.log('PASS simulator, USB route separation and virtual RPM');
 }
 async function main(){

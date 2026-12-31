@@ -7,16 +7,8 @@ function labelLab(name){
  el('simLabel').textContent='SIMULATION · '+name+' · No vehicle data';
 }
 if(virtual){
- labelLab('python-can');
  el('labControls').hidden=false;
- el('cycles').value='5';
- el('scenario').onchange=()=>{
-  if(Number(el('scenario').value)>=5)el('cycles').value='5';
-  say('Run a scan to replace the previous results.');
- };
  el('start').textContent='Run virtual scan';
- el('adapterTitle').textContent='Virtual ELM327';
- el('adapterHelp').textContent='Two virtual ECUs · profile 6 · no USB connection required.';
  el('protocol').value='6';el('baud').disabled=el('protocol').disabled=true;
 }
 const say=s=>el('message').textContent=s;
@@ -76,26 +68,132 @@ el('query').oninput=el('filter').onchange=draw;
 el('save').onclick=()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(capture,null,2)],{type:'application/json'}));a.download=(capture.source==='simulation'?'simulation-':'vehicle-')+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 };
+const scenarios=[
+ 'Baseline readings with no fault codes deliberately introduced.',
+ 'The throttle sensor reports a high signal. Look for P0123 and explore the sensor circuit.',
+ 'One controller stops replying. See how an unavailable reading differs from a zero value.',
+ 'A vehicle identification message arrives out of order. The scanner should reject the incomplete VIN.',
+ 'Compare fresh airflow and exhaust gas recirculation (EGR) during a steady reference drive.',
+ 'EGR flow becomes restricted. Watch the airflow change and check when pending code P0401 appears.'
+];
+function resetResults(){
+ capture=null;
+ for(const id of ['finding','faults'])el(id).replaceChildren();
+ el('history').hidden=true;el('save').disabled=true;
+ el('query').value='';el('filter').value='';
+ draw();
+}
+function describe(){
+ const key=el('vehicle').value;
+ el('currentVehicle').textContent=Workspace.vehicles[key];
+ el('scope').textContent=key==='rav4'?'Training profile with two model-specific readings and a generic engine simulation.':'Generic engine exercise for this model. Manufacturer-specific readings are unavailable.';
+ el('extras').hidden=key!=='rav4';
+ el('scenarioHelp').textContent=scenarios[Number(el('scenario').value)-1];
+}
+function settings(){
+ return {vehicle:el('vehicle').value,scenario:Workspace.names[Number(el('scenario').value)-1],
+  cycles:Number(el('cycles').value),uds:el('uds').checked,vehicleReads:el('vehicle').value==='rav4'&&el('vehicleReads').checked};
+}
+function present(){
+ el('faults').replaceChildren();el('finding').replaceChildren();
+ const summary=capture.summary||Report.summarize(capture.events);
+ capture.summary=summary;
+ el('faults').append(node('h3','Fault summary'));
+ if(!summary.faults.length)el('faults').append(node('p',summary.checked.length?'No standard fault codes returned by the checks that replied. Other systems may still need inspection.':'No standard fault check could be confirmed.'));
+ for(const f of summary.faults){
+  const card=node('article','');
+  card.append(node('small',f.status+' · '+ecuName(f.ecu)),node('h3',f.code+' · '+f.title),node('p',f.explanation),Guide.guide(f.code,'Explore the components'));
+  el('faults').append(card);
+ }
+ if(summary.issues.length){
+  const b=node('button','Review '+summary.issues.length+' requests with missing or invalid replies');
+  b.onclick=()=>{el('query').value='';el('filter').value='error';draw();el('results').scrollIntoView()};
+  el('faults').append(b);
+ }
+ if(capture.trainingProfile){
+  const card=node('article','');
+  card.append(node('h3','Odometer and electrical supply'));
+  for(const e of capture.events.filter(e=>['220103','221002'].includes(e.cmd))){
+   const line=node('div','');line.className='line';
+   line.append(node('b',requestLabel(e.cmd)),node('strong',e.rows[0]?.value||'Unavailable'));card.append(line);
+  }
+  card.append(node('small','A single counter cannot confirm mileage history. Supply voltage alone cannot establish battery health.'));
+  el('finding').append(card);
+ }
+ for(const report of capture.airpath||[])showAirpath(report);
+ el('save').disabled=false;draw();showHistory();
+}
+function restore(){
+ const key=Workspace.selected(),saved=Workspace.read('preferences'),last=Workspace.read('result');
+ el('vehicle').value=key;
+ const scenario=saved?.scenario||document.documentElement.dataset.scenario;
+ el('scenario').value=String(Math.max(1,Workspace.names.indexOf(scenario)+1));
+ el('cycles').value=String(saved?.cycles??5);
+ el('uds').checked=!!saved?.uds;
+ el('vehicleReads').checked=key==='rav4'&&(saved?.vehicle===key?saved.vehicleReads:true);
+ describe();resetResults();
+ if(last?.data?.source==='simulation'&&last.data.vehicle===key&&JSON.stringify(settings())===JSON.stringify(last.settings)){
+  capture=last.data;present();say('Last scan in this tab · '+new Date(capture.ended).toLocaleTimeString());
+ }else say('Choose a scenario and run a scan.');
+}
+function initWorkspace(){
+ if(!virtual){
+  el('practice').hidden=true;
+  for(const link of document.querySelectorAll('a[href*="catalog.html"],a[href*="protocols.html"]')){
+   link.href+='?from=usb';link.target='_blank';link.rel='noopener';
+  }
+  return;
+ }
+ el('simLabel').hidden=false;el('simLabel').textContent='Simulation · Training data only · No vehicle connected';
+ el('serialSettings').hidden=true;
+ el('adapterTitle').textContent='Set up your scan';
+ el('adapterHelp').textContent='Choose the vehicle and the condition you want to investigate.';
+ for(const [key,name] of Object.entries(Workspace.vehicles)){
+  const option=node('option',name);option.value=key;el('vehicle').append(option);
+ }
+ for(const id of ['vehicle','scenario','cycles','uds','vehicleReads'])el(id).onchange=()=>{
+  if(id==='vehicle'){
+   Workspace.select(el('vehicle').value);el('vehicleReads').checked=el('vehicle').value==='rav4';
+   el('guideSource').value='';el('guideSource').onchange?.();
+  }
+  if(id==='scenario'&&Number(el('scenario').value)>=5)el('cycles').value='5';
+  Workspace.write('preferences',settings());Workspace.write('result',null);
+  describe();resetResults();say('Settings changed. Run a new scan.');
+ };
+ restore();
+ window.addEventListener('pageshow',event=>{if(event.persisted&&!active)restore()});
+}
+async function simulate(){
+ const config=settings();
+ Workspace.write('preferences',config);Workspace.write('result',null);
+ resetResults();say('Reading the virtual controllers…');
+ const response=await fetch('/api/v1/scans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config),signal:abort.signal});
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error||'Scan failed');
+ if(data.source!=='simulation'||data.vehicle!==config.vehicle||data.scenario!==config.scenario)throw Error('Unexpected scan identity');
+ capture=data;Workspace.write('result',{settings:config,data});
+}
+
 el('stop').onclick=()=>abort?.abort();
 async function run(){
  if(active)return;
  let port,reader,writer,opened=false;
- el('scenario').disabled=true;el('finding').replaceChildren();
+ el('scenario').disabled=true;el('vehicle').disabled=true;
  active=true;abort=new AbortController();const signal=abort.signal;
  const baudRate=Number(el('baud').value),profile=el('protocol').value;
  for(const id of ['start','baud','protocol','uds','cycles','vehicleReads'])el(id).disabled=true;
  try{
+  if(virtual){el('stop').hidden=false;await simulate();return}
   const setup=OBD.setup(profile);
-  port=virtual?{}:await navigator.serial.requestPort();
-  capture={source:virtual?'simulation':'web-serial',started:new Date().toISOString(),baudRate,profile,setup:[],events:[],samples:[],cycles:Number(el('cycles').value),status:'Opening port'};
+  port=await navigator.serial.requestPort();
+  resetResults();
+  capture={source:'web-serial',version:1,vehicle:null,started:new Date().toISOString(),baudRate,profile,setup:[],events:[],samples:[],cycles:Number(el('cycles').value),status:'Opening port'};
   el('save').disabled=true;el('stop').hidden=false;el('history').hidden=true;draw();
-  if(!virtual){await port.open({baudRate});opened=true;
-  reader=port.readable.getReader();writer=port.writable.getWriter();}
+  await port.open({baudRate});opened=true;
+  reader=port.readable.getReader();writer=port.writable.getWriter();
   const decoder=new TextDecoder(),encoder=new TextEncoder();
   const uds=el('uds').checked;
   capture.udsRequested=uds;
-  const extended=virtual&&profile==='6'&&el('vehicleReads').checked;
-  if(extended)capture.trainingProfile='RAV4 example · 700/708';
   const local=['127.0.0.1','localhost'].includes(location.hostname);
   capture.decoder=local?'local Node API':'browser';
   async function parse(response,profile){
@@ -106,13 +204,8 @@ async function run(){
   }
   async function send(cmd){
    if(signal.aborted)throw Error('Stopped');
-   if(!VehicleReads.permitted(virtual,profile,extended,cmd)&&!(uds&&profile==='6'&&(['ATSH7E0','ATSH7DF','1902FF'].includes(cmd)||Object.keys(Advanced.ids).some(id=>cmd==='22'+id)))&&!setup.includes(cmd)&&!/^(?:0[37A]|02[0-9A-F]{2}00)$/.test(cmd)&&!/^(01|06|09)[0-9A-F]{2}$/.test(cmd))throw Error('Request blocked');
+   if(!(uds&&profile==='6'&&(['ATSH7E0','ATSH7DF','1902FF'].includes(cmd)||Object.keys(Advanced.ids).some(id=>cmd==='22'+id)))&&!setup.includes(cmd)&&!/^(?:0[37A]|02[0-9A-F]{2}00)$/.test(cmd)&&!/^(01|06|09)[0-9A-F]{2}$/.test(cmd))throw Error('Request blocked');
    say('Reading '+cmd+' · '+capture.events.length+' requests logged');
-   if(virtual){
-    const reply=await fetch('/api/sim',{method:'POST',headers:{'X-ELM':cmd==='ATZ'?'SIM'+el('scenario').value:cmd},signal});
-    if(!reply.ok)throw Error('Emulator unavailable. Check Python dependencies and npm run sim.');
-    return reply.text()
-   }
    let buf='',expired=false;
    const cancel=()=>reader.cancel().catch(()=>{}),timer=setTimeout(()=>{expired=true;cancel()},8000);
    signal.addEventListener('abort',cancel,{once:true});
@@ -132,7 +225,6 @@ async function run(){
    if(cmd==='ATZ'){
     const tag=response.match(/UAC-SIM [a-z-]+/i);
     if(tag){capture.source='simulation';capture.scenario=tag[0];labelLab(tag[0])}
-    else if(virtual)throw Error('Simulator identity missing');
     else el('simLabel').hidden=true;
    }
    if(cmd==='ATZ'?!/ELM327|OBDLink|STN\d/i.test(response):!/(^|[\r\n])OK$/i.test(response))throw Error('Adapter setup failed at '+cmd)
@@ -142,24 +234,6 @@ async function run(){
     capture.samples.push(e);say('Sweep '+e.cycle+' / '+capture.cycles+' · '+capture.samples.length+' requests recorded')
    }
   });
-  if(extended){
-   const card=node('article','');
-   card.append(node('h3','RAV4 training profile · Controller 708'));
-   el('finding').append(card);
-   await VehicleReads.run(async cmd=>{
-    const answer=await send(cmd);
-    if(cmd.startsWith('AT'))capture.setup.push({cmd,response:answer});
-    return answer;
-   },event=>{
-    capture.events.push(event);
-    for(const row of event.rows){
-     const line=node('div','');line.className='line';
-     line.append(node('b',row.name),node('strong',row.value));card.append(line);
-    }
-    if(event.errors.length)card.append(node('p',event.errors[0]+' · remaining profile reads stopped'));
-   },OBD.frames);
-   card.append(node('small','One odometer source cannot establish mileage authenticity. Voltage alone cannot establish battery health.'));
-  }
   if(uds&&profile==='6'){
    await Advanced.identify(async cmd=>{
     const response=await send(cmd);
@@ -170,10 +244,6 @@ async function run(){
     return response
    },e=>capture.events.push(e),OBD.frames,true)
   }
-  if(virtual){
-   capture.airpath=airpath(capture.events,capture.samples);
-   for(const report of capture.airpath)showAirpath(report);
-  }
   capture.status='Scan finished. Review coverage and missing replies below.';
  }catch(e){
   const error=signal.aborted?'Stopped by user':e.name==='NotFoundError'?'No port selected':e.message;
@@ -182,10 +252,12 @@ async function run(){
   try{await reader?.cancel()}catch{}
   reader?.releaseLock();writer?.releaseLock();
   let closed=true;if(opened)try{await port.close()}catch{closed=false}
-  if(port&&capture){capture.ended=new Date().toISOString();say(capture.status+(closed?' · Disconnected':' · Verify adapter disconnect'));el('save').disabled=false;draw();showHistory()}
-  el('scenario').disabled=false;active=false;el('stop').hidden=true;for(const id of ['start','baud','protocol','uds','cycles','vehicleReads'])el(id).disabled=false;if(virtual)el('baud').disabled=el('protocol').disabled=true;syncProfile();
+  if(virtual&&capture){say(capture.status);present()}
+  if(port&&capture){capture.ended=new Date().toISOString();say(capture.status+(closed?' · Disconnected':' · Verify adapter disconnect'));present()}
+  el('scenario').disabled=false;el('vehicle').disabled=false;active=false;el('stop').hidden=true;for(const id of ['start','baud','protocol','uds','cycles','vehicleReads'])el(id).disabled=false;if(virtual)el('baud').disabled=el('protocol').disabled=true;syncProfile();
  }
 }
+initWorkspace();
 el('start').onclick=run;
 if(!virtual&&!navigator.serial){el('start').disabled=true;say('Web Serial unavailable. Open this page directly in desktop Chrome or Edge over HTTPS.')}
 draw();

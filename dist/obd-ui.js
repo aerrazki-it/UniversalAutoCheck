@@ -21,6 +21,9 @@ if(virtual){
 }
 const say=s=>el('message').textContent=s;
 function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
+const requestLabel=cmd=>Labels.title(cmd,OBD.signal);
+const withCode=cmd=>requestLabel(cmd)+' ('+cmd+')';
+const ecuName=id=>Labels.controller(id,virtual);
 function draw(){
  const events=capture?.events||[],rows=events.flatMap(x=>x.rows),filter=el('filter').value,q=el('query').value.toLowerCase();
  el('info').textContent=(Number(capture?.profile)<6?'No ECU attribution · ':new Set(rows.map(x=>x.ecu)).size+' responding IDs · ')+rows.filter(x=>x.kind==='decoded').length+' decoded · '+events.filter(x=>x.errors.length||!x.rows.length).length+' requests with issues';
@@ -29,8 +32,8 @@ function draw(){
  el('coverage').replaceChildren();
  for(const [ecu,g] of Object.entries(coverage)){
   const item=node('details','');
-  item.append(node('summary',ecu+' · '+g.received.length+' replies · '+g.missing.length+' missing · '+g.raw.length+' raw'));
-  item.append(node('p','Missing advertised requests: '+(g.missing.join(', ')||'none detected')),node('p','Raw requests: '+(g.raw.join(', ')||'none')),node('p','Received: '+g.received.join(', ')));
+  item.append(node('summary',ecuName(ecu)+' · '+g.received.length+' replies · '+g.missing.length+' missing · '+g.raw.length+' raw'));
+  item.append(node('p','Missing advertised requests: '+(g.missing.map(withCode).join(', ')||'none detected')),node('p','Raw requests: '+(g.raw.map(withCode).join(', ')||'none')),node('p','Received: '+g.received.map(withCode).join(', ')));
   el('coverage').append(item)
  }
  const list=document.createDocumentFragment();
@@ -39,12 +42,29 @@ function draw(){
   if(filter==='error'&&!bad)continue;
   const shown=event.rows.filter(r=>!filter||filter==='error'||r.kind===filter);
   if(!shown.length&&filter&&filter!=='error')continue;
-  a.append(node('small',event.cmd+' · '+OBD.modes[event.mode]+' · '+event.time.slice(11,19)+' UTC'));
+  const heading=node('h4',requestLabel(event.cmd));
+  heading.append(node('code',event.cmd));a.append(heading);
   for(const r of shown){
-   const line=node('div','');line.className='line';line.append(node('b',r.ecu+' · '+r.name),node('strong',r.value));a.append(line)
+   const line=node('div','');line.className='line';
+   let label=ecuName(r.ecu),value=Labels.value(r.value);
+   if(r.kind==='mask')value=Labels.mask(r.data);
+   if(r.kind==='raw')value='Reply received · decoding unavailable';
+   if(event.cmd==='0101')value=value.replace('MIL ','Check-engine light ').replace(' · spark',' · spark ignition').replace(' · compression',' · compression ignition');
+   if(event.cmd==='1902FF'&&r.name.startsWith('UDS ')&&r.data.length===4){
+    label+=' · '+r.name;
+    if(virtual&&r.name==='UDS 012300')value=Labels.value('P0123')+' · '+value;
+   }
+   line.append(node('small',label),node('strong',value));a.append(line)
   }
-  if(bad)a.append(node('p',event.errors.join(' · ')||'No matching response'));
-  const d=node('details','');d.append(node('summary','Adapter response'),node('pre',event.response));a.append(d);
+  if(bad){
+   const issue=node('p',event.rows.length?'Some replies are missing or invalid':'No usable reply for this request');
+   issue.className='issue';a.append(issue);
+  }
+  const d=node('details','');d.append(node('summary','Technical details · '+event.time.slice(11,19)+' UTC'));
+  d.append(node('small',OBD.modes[event.mode]+' · '+event.cmd));
+  for(const r of shown)d.append(node('p',r.ecu+' · '+r.name+' · '+r.value));
+  for(const error of event.errors)d.append(node('p',error));
+  d.append(node('pre',event.response));a.append(d);
   if(a.textContent.toLowerCase().includes(q))list.append(a);
  }
  el('results').replaceChildren(list.childNodes.length?list:node('p',events.length?'No matching records.':'No vehicle data yet.'));
@@ -121,7 +141,7 @@ async function run(){
   });
   if(extended){
    const card=node('article','');
-   card.append(node('h3','RAV4 training profile · ECU 708'));
+   card.append(node('h3','RAV4 training profile · Controller 708'));
    el('finding').append(card);
    await VehicleReads.run(async cmd=>{
     const answer=await send(cmd);
@@ -178,7 +198,7 @@ function showHistory(){
    const key=ecu+' · '+e.cmd,r=e.rows.find(r=>r.ecu===ecu);
    if(!series.has(key))series.set(key,{name:key,lines:[]});
    const entry=series.get(key);
-   if(r)entry.name=key+' · '+r.name;
+   entry.name=withCode(e.cmd)+' · '+ecuName(ecu);
    entry.lines.push([e.cycle||0,e.time,r?.value??'Missing']);
   }
  }
@@ -215,6 +235,6 @@ function showAirpath({ecu,points,peak,flagged}){
  card.append(node('p','Longest run of negative EGR error (−30% or below) with fresh airflow up at least 5% from baseline, similar RPM and equal or higher EGR command: '+peak+' sweeps. Three trigger this training rule.'));
  if(flagged)card.append(node('p','Compare valve feedback with the command and verify airflow readings. A restricted passage, sticking valve or sensor bias could produce this pattern. The readings alone cannot identify a failed part.'));
  const codes=capture.events.filter(e=>e.cmd==='07').map(e=>e.rows.find(r=>r.ecu===ecu)?.value??'Unknown');
- card.append(node('strong','Pending codes · '+codes.join(' → ')));
+ card.append(node('strong','Pending codes · '+codes.map(Labels.value).join(' → ')));
  el('finding').append(card);
 }

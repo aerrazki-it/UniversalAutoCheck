@@ -184,6 +184,12 @@ async function scan(send,log,{cycles=0,onSample=()=>{},profile='6',parse=parseAd
  }
  if(refreshPending&&cycles>0)await get('07');
 }
-return {frames,scan,decode,modes,coverage,setup,parseAdapter}
+function signal(id){
+ const n=parseInt(id,16);
+ if(n>=20&&n<=27)return 'Oxygen sensor '+(n-19);
+ if((n>=36&&n<=43)||(n>=52&&n<=59))return 'Wideband oxygen sensor '+((n&15)-3);
+ return id==='64'?'Engine torque at different speeds':defs[id]?.[0]
+}
+return {frames,scan,decode,modes,coverage,setup,parseAdapter,signal}
 })();
 if(typeof module!=='undefined')module.exports=OBD;

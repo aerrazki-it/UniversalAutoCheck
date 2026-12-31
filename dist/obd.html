@@ -1,6 +1,11 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vehicle capture · Universal AutoCheck</title><link rel="stylesheet" href="style.css">
 <style>
 body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header,.line{justify-content:space-between}header{padding:10px 0 22px}label{flex:1 1 140px;font-size:13px;color:var(--muted)}select,input{width:100%;padding:10px;border:1px solid var(--line);background:var(--panel2);border-radius:8px;color:var(--text)}select{margin-top:6px}h1{font-size:26px}section{margin:16px 0}small,p,summary{color:var(--muted)}summary{cursor:pointer;padding:10px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}article{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}article strong,#info,header b{color:var(--accent)}#info{margin-top:15px}#message{padding:12px;background:var(--panel2);border-radius:9px}#results{margin-top:10px}button[hidden]{display:none}.controls{margin:14px 0}a{text-decoration:none}
+
+#results h4{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 10px;font-size:16px}
+#results code{font:600 12px monospace;padding:3px 7px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--accent)}
+#results .line{padding:6px 0}#results strong{max-width:100%;overflow-wrap:anywhere}
+#results .issue{color:#ffb65f}#results details{font-size:13px}#results summary{padding:7px 0}
 </style>
 <header><b>∿ Universal AutoCheck</b><a href="./index.html">Back to simulation</a></header>
 <div id="simLabel" hidden style="background:#ffae54;color:#241604;padding:12px;font-weight:bold;position:sticky;top:0;z-index:5"></div><h1>Vehicle capture</h1><p>Read-only OBD-II · <a href="./protocols.html">Protocol workbench</a> · <a href="./catalog.html">Diagnostic library</a></p>
@@ -31,6 +36,6 @@ body{max-width:960px;margin:auto;padding:20px}header,.controls,.line{display:fle
 <section class="card"><div class="line"><h2>Capture log</h2><button id="save" disabled>Export JSON</button></div>
 <p>Stored in this tab until you leave or start another scan. Exported data can include the VIN.</p>
 <div id="info"></div><div id="coverage"></div>
-<div id="history" hidden><h3>Recorded readings</h3><label>ECU and signal<select id="trace"></select></label><div id="samples"></div></div><div class="controls"><label>Find a signal or ECU<input type="search" id="query" placeholder="RPM, VIN, 7E8…"></label><label>Show<select id="filter"><option value="">All responses</option><option value="decoded">Decoded</option><option value="raw">Raw data</option><option value="error">Issues</option><option value="mask">Support masks</option></select></label></div>
+<div id="history" hidden><h3>Recorded readings</h3><label>ECU and signal<select id="trace"></select></label><div id="samples"></div></div><div class="controls"><label>Find a signal or ECU<input type="search" id="query" placeholder="Engine speed, P0401, 7E8…"></label><label>Show<select id="filter"><option value="">All responses</option><option value="decoded">Decoded</option><option value="raw">Raw data</option><option value="error">Issues</option><option value="mask">Support masks</option></select></label></div>
 <div id="results"></div></section>
-<script src="obd.js"></script><script src="advanced.js"></script><script src="airpath.js"></script><script src="vehicle-reads.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>
+<script src="obd.js"></script><script src="advanced.js"></script><script src="airpath.js"></script><script src="labels.js"></script><script src="vehicle-reads.js"></script><script src="obd-ui.js"></script><script src="hybrid.js"></script><script src="log-ui.js"></script></html>

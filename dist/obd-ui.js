@@ -5,7 +5,7 @@ const say=s=>el('message').textContent=s;
 function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
 function draw(){
  const events=capture?.events||[],rows=events.flatMap(x=>x.rows),filter=el('filter').value,q=el('query').value.toLowerCase();
- el('info').textContent=new Set(rows.map(x=>x.ecu)).size+' responding IDs · '+rows.filter(x=>x.kind==='decoded').length+' decoded · '+events.filter(x=>x.errors.length||!x.rows.length).length+' requests with issues';
+ el('info').textContent=(Number(capture?.profile)<6?'No ECU attribution · ':new Set(rows.map(x=>x.ecu)).size+' responding IDs · ')+rows.filter(x=>x.kind==='decoded').length+' decoded · '+events.filter(x=>x.errors.length||!x.rows.length).length+' requests with issues';
  const coverage=OBD.coverage(events);
  if(capture)capture.coverage=coverage;
  el('coverage').replaceChildren();
@@ -43,7 +43,7 @@ async function run(){
  const baudRate=Number(el('baud').value),profile=el('protocol').value;
  for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=true;
  try{
-  if(!/^[6789]$/.test(profile))throw Error('Choose a supported CAN profile.');
+  const setup=OBD.setup(profile);
   port=await navigator.serial.requestPort();
   capture={source:'web-serial',started:new Date().toISOString(),baudRate,profile,setup:[],events:[],samples:[],cycles:Number(el('cycles').value),status:'Opening port'};
   el('save').disabled=true;el('stop').hidden=false;el('history').hidden=true;draw();
@@ -52,7 +52,14 @@ async function run(){
   const decoder=new TextDecoder(),encoder=new TextEncoder();
   const uds=el('uds').checked;
   capture.udsRequested=uds;
-  const setup=['ATZ','ATE0','ATL0','ATS1','ATH1','ATCAF1','ATSP'+profile];
+  const local=['127.0.0.1','localhost'].includes(location.hostname);
+  capture.decoder=local?'local Node API':'browser';
+  async function parse(response,profile){
+   if(!local)return OBD.parseAdapter(response,profile);
+   const result=await fetch('/api/decode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:'elm',profile,response}),signal});
+   if(!result.ok){capture.interrupted={response};throw Error('Local decoder unavailable. Restart the scanner server.')}
+   return result.json()
+  }
   async function send(cmd){
    if(signal.aborted)throw Error('Stopped');
    if(!(uds&&profile==='6'&&(['ATSH7E0','ATSH7DF','1902FF'].includes(cmd)||Object.keys(Advanced.ids).some(id=>cmd==='22'+id)))&&!setup.includes(cmd)&&!/^(?:0[37A]|02[0-9A-F]{2}00)$/.test(cmd)&&!/^(01|06|09)[0-9A-F]{2}$/.test(cmd))throw Error('Request blocked');
@@ -76,7 +83,7 @@ async function run(){
    if(cmd==='ATZ'?!/ELM327|OBDLink|STN\d/i.test(response):!/(^|[\r\n])OK$/i.test(response))throw Error('Adapter setup failed at '+cmd)
   }
   await OBD.scan(send,e=>{capture.events.push(e);if(capture.events.length%5===1)draw()},{
-   cycles:capture.cycles,onSample:e=>{
+   profile,parse,cycles:capture.cycles,onSample:e=>{
     capture.samples.push(e);say('Sweep '+e.cycle+' / '+capture.cycles+' · '+capture.samples.length+' requests recorded')
    }
   });
@@ -106,7 +113,7 @@ el('start').onclick=run;
 if(!navigator.serial){el('start').disabled=true;say('Web Serial unavailable. Open this page directly in desktop Chrome or Edge over HTTPS.')}
 draw();
 
-function syncProfile(){const locked=el('protocol').value!=='6';el('uds').disabled=locked;if(locked)el('uds').checked=false}
+function syncProfile(){const locked=el('protocol').value!=='6';el('legacy').hidden=Number(el('protocol').value)>=6;el('uds').disabled=locked;if(locked)el('uds').checked=false}
 el('protocol').onchange=syncProfile;
 
 function showHistory(){
@@ -134,3 +141,5 @@ function showHistory(){
  };
  picker.onchange()
 }
+
+syncProfile();

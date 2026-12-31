@@ -22,6 +22,23 @@ function frames(text){
  for(const ecu of pending.keys())errors.push(ecu+' incomplete');
  return {out,errors};
 }
+function setup(profile){
+ if(typeof profile!=='string'||! /^[1-9]$/.test(profile))throw Error('Unknown ELM profile');
+ return ['ATZ','ATE0','ATL0','ATS1',...(Number(profile)<6?['ATH0']:['ATH1','ATCAF1']),'ATSP'+profile];
+}
+function parseAdapter(response,profile){
+ setup(profile);
+ if(Number(profile)>=6)return frames(response);
+ // Legacy ELM profiles use header-free OBD payloads. Never infer ECU addresses.
+ const out=[],errors=[];
+ for(const line of response.split(/[\r\n]+/)){
+  const data=line.toUpperCase().replace(/\s/g,'').replace(/^BUSINIT:OK/,'');
+  if(!data)continue;
+  if(!/^(?:[0-9A-F]{2}){2,255}$/.test(data)){errors.push(line);continue}
+  out.push({ecu:'Unattributed',bytes:data.match(/../g).map(x=>parseInt(x,16))})
+ }
+ return {out,errors}
+}
 const defs={};
 function add(ids,names,unit,fn=x=>x,n=1){ids.split(' ').forEach((id,i)=>defs[id]=[names.split('|')[i],unit,fn,n])}
 add('04 11 2C 2E 2F 45 47 48 49 4A 4B 4C 52 5B','Engine load|Throttle|Commanded EGR|Purge command|Fuel level|Relative throttle|Throttle B|Throttle C|Accelerator D|Accelerator E|Accelerator F|Throttle command|Ethanol|Hybrid battery PID 5B (not a health test)','%',x=>x*100/255);
@@ -121,17 +138,24 @@ function coverage(events){
  }
  return result;
 }
-async function scan(send,log,{cycles=0,onSample=()=>{}}={}){
+async function scan(send,log,{cycles=0,onSample=()=>{},profile='6',parse=parseAdapter}={}){
+ setup(profile);const legacy=Number(profile)<6;
  const live=new Map();
  async function get(mode,pid,expected=[],cycle=0){
   const id=pid===undefined?'':hex(pid),cmd=mode+id+(mode==='02'?'00':'');
-  const response=await send(cmd),{out,errors}=frames(response),rows=[];
+  const response=await send(cmd),{out,errors}=await parse(response,profile),rows=[];
   for(const {ecu,bytes} of out){
    const header=[parseInt(mode,16)+64];if(id)header.push(pid);if(mode==='02')header.push(0);
    if(header.some((x,i)=>bytes[i]!==x)||bytes.length<=header.length){errors.push(ecu+' unexpected reply '+raw(bytes));continue}
    const a=bytes.slice(header.length),bitmap=id!==''&&pid%32===0;
    if(bitmap&&a.length!==4){errors.push(ecu+' malformed support mask');continue}
-   const result=bitmap?['Support mask',raw(a)]:decode(mode,id,a);
+   let legacyCodes=null;
+   if(legacy&&codes[mode]&&a.length%2===0){
+    const pairs=[];
+    for(let i=0;i<a.length;i+=2)if(a[i]||a[i+1])pairs.push(a[i],a[i+1]);
+    legacyCodes=decode(mode,id,[pairs.length/2,...pairs]);
+   }
+   const result=legacy&&codes[mode]?legacyCodes:bitmap?['Support mask',raw(a)]:decode(mode,id,a);
    rows.push({ecu,data:a,name:result?.[0]||modes[mode]+' · '+id,value:result?.[1]||raw(a),kind:bitmap?'mask':result&&mode!=='06'?'decoded':'raw'});
   }
   for(const ecu of expected)if(!rows.some(r=>r.ecu===ecu))errors.push(ecu+' advertised this request but did not return matching data');
@@ -139,12 +163,12 @@ async function scan(send,log,{cycles=0,onSample=()=>{}}={}){
   if(cycle)onSample(event);else log(event);
   return rows
  }
- for(const mode of ['01','03','07','0A','09','02','06']){
+ for(const mode of (legacy?['01','03','07','02']:['01','03','07','0A','09','02','06'])){
   if(codes[mode]){await get(mode);continue}
   let next=[];
   for(let base=0;base<=224;base+=32){
    const masks=await get(mode,base,next);
-   if(!masks.length){if(!base&&mode==='01')throw Error('No valid CAN support response. Check ignition, adapter and CAN profile.');break}
+   if(!masks.length){if(!base&&mode==='01')throw Error('No valid support response. Check ignition, adapter and vehicle protocol.');break}
    const sources=i=>[...new Set(masks.filter(r=>r.data[i>>3]&(128>>(i%8))).map(r=>r.ecu))];
    for(let i=0;i<31;i++){
     const expected=sources(i),pid=base+i+1;
@@ -159,6 +183,6 @@ async function scan(send,log,{cycles=0,onSample=()=>{}}={}){
   for(const [pid,expected] of live)await get('01',pid,expected,c);
  }
 }
-return {frames,scan,decode,modes,coverage}
+return {frames,scan,decode,modes,coverage,setup,parseAdapter}
 })();
 if(typeof module!=='undefined')module.exports=OBD;

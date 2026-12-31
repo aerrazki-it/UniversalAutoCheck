@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "definitions": [
+    {"id":"rpm","name":"Engine speed","ecu":"7E8","cmd":"010C","bits":16,"div":4,"unit":"rpm"}
+  ],
+  "tests": [
+    {"id":"rpm","ecu":"7E8","cmd":"010C","data":[26,248],"expected":1726}
+  ]
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';style-src 'unsafe-inline';object-src 'none';base-uri 'none'">
+<title>Diagnostic library · Universal AutoCheck</title>
+<style>
+*{box-sizing:border-box}body{background:#0b131d;color:#f3f7ff;font:16px/1.5 system-ui;margin:auto;max-width:940px;padding:20px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font-weight:700;color:#55e1c8}h1{letter-spacing:-1px;margin-bottom:0}h2{font-size:20px}a{color:#79e6d5}
+section,article{background:#132232;border:1px solid #263e53;padding:18px;border-radius:16px;margin:15px 0;overflow-wrap:anywhere}
+input,button,select{background:#091522;color:inherit;font:inherit;border:1px solid #385064;border-radius:8px;padding:10px;width:100%;margin:5px 0}
+button{width:auto;cursor:pointer;background:#22384c;font-weight:650}button:disabled{opacity:.45;cursor:default}
+.primary{background:#55e1c8;color:#092029}label{flex:1 1 230px;min-width:0}small,p,label{color:#bacbdb}
+summary{cursor:pointer;padding:9px 0;border-top:1px solid #304154}pre{overflow:auto}#status{color:#ffd390}
+</style></head><body>
+<header>∿ Universal AutoCheck <a href="./obd.html">Scanner</a></header>
+<h1>Diagnostic library</h1>
+<p>Compare scan exports with signal definitions offline. Nothing here sends vehicle commands. Use a separate profile for each model year, engine and ECU variant.</p>
+<section>
+<div class="row"><label>Import source<select id="provider"></select></label>
+<label>Vehicle profile<input id="vehicle" maxlength="120" placeholder="Training engine 01" list="profiles"></label></div>
+<datalist id="profiles"></datalist>
+<label>Source or document revision<input id="ref" maxlength="400" placeholder="Manual page, repository URL and revision, or scan ID"></label>
+<label>Local JSON file<input id="file" type="file" accept=".json,application/json"></label>
+<small id="hint"></small>
+<div class="row"><button id="preview">Preview import</button><button class="primary" disabled id="save">Save to library</button></div>
+<div id="status" role="status"></div>
+<details><summary>Try an in-house definition</summary>
+<p>Save the example below as JSON. Select In-house definitions and import it. Run a virtual scan and export it. Import that file as a scanner recording with the same profile to compare RPM readings.</p>
+<pre id="example"></pre>
+<a href="example-rpm.json" download>Download RPM example</a></details>
+</section>
+<h2>Saved imports</h2><p>This browser and origin only. Clear an import with Remove. Review recordings for sensitive data before importing. Fixture checks verify supplied examples only.</p>
+<input id="search" type="search" placeholder="Filter by profile, ECU, command or signal" aria-label="Filter imports">
+<div id="packs"></div>
+<script src="catalog.js"></script><script src="catalog-ui.js"></script></body></html>

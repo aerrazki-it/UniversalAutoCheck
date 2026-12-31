@@ -1,6 +1,6 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'dist');
-const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.csv':'text/csv'};
+const mime={'.json':'application/json','.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.csv':'text/csv'};
 const api=require('./backend/api.cjs');
 const simulate=process.argv.includes('--simulate');
 let lab;
@@ -11,6 +11,12 @@ const server=http.createServer((req,res)=>{
   res.setHeader('Cache-Control','no-store');
   lab.send(req.headers['x-elm']).then(answer=>res.end(answer),err=>{res.writeHead(503);res.end(err.message)});
   return
+ }
+ if(file==='/api/importers'&&req.method==='GET'){
+  const dir=path.join(root,'plugins');
+  const names=fs.existsSync(dir)?fs.readdirSync(dir).filter(name=>/^[a-z]+$/.test(name)&&fs.existsSync(path.join(dir,name,'import.js'))):[];
+  res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+  return res.end(JSON.stringify(names));
  }
  if(file.startsWith('/api/'))return api(req,res,file);
  const target=path.resolve(root,'.'+(file==='/'||file==='/usb.html'?'/obd.html':file)),type=mime[path.extname(target)];

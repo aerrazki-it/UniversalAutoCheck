@@ -1,1 +1,1 @@
-{"name":"universal-autocheck","private":true,"version":"0.13.0","scripts":{"start":"node server.cjs","test":"node --test"},"engines":{"node":">=20"}}
+{"name":"universal-autocheck","private":true,"version":"0.14.0","scripts":{"sim":"node server.cjs --simulate","test:sim":"node simulator/check.cjs","start":"node server.cjs","test":"node --test"},"engines":{"node":">=20"}}

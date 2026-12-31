@@ -1,6 +1,18 @@
 'use strict';
 const el=id=>document.getElementById(id);
 let capture,abort,active=false;
+const virtual=document.documentElement.dataset.simulator==='true';
+function labelLab(name){
+ el('simLabel').hidden=false;
+ el('simLabel').textContent='SIMULATION · '+name+' · No vehicle data';
+}
+if(virtual){
+ labelLab('python-can');
+ el('start').textContent='Run virtual scan';
+ el('adapterTitle').textContent='Virtual ELM327';
+ el('adapterHelp').textContent='Two virtual ECUs · profile 6 · no USB connection required.';
+ el('protocol').value='6';el('baud').disabled=el('protocol').disabled=true;
+}
 const say=s=>el('message').textContent=s;
 function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
 function draw(){
@@ -33,7 +45,7 @@ function draw(){
 }
 el('query').oninput=el('filter').onchange=draw;
 el('save').onclick=()=>{
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(capture,null,2)],{type:'application/json'}));a.download='vehicle-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(capture,null,2)],{type:'application/json'}));a.download=(capture.source==='simulation'?'simulation-':'vehicle-')+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 };
 el('stop').onclick=()=>abort?.abort();
 async function run(){
@@ -44,11 +56,11 @@ async function run(){
  for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=true;
  try{
   const setup=OBD.setup(profile);
-  port=await navigator.serial.requestPort();
-  capture={source:'web-serial',started:new Date().toISOString(),baudRate,profile,setup:[],events:[],samples:[],cycles:Number(el('cycles').value),status:'Opening port'};
+  port=virtual?{}:await navigator.serial.requestPort();
+  capture={source:virtual?'simulation':'web-serial',started:new Date().toISOString(),baudRate,profile,setup:[],events:[],samples:[],cycles:Number(el('cycles').value),status:'Opening port'};
   el('save').disabled=true;el('stop').hidden=false;el('history').hidden=true;draw();
-  await port.open({baudRate});opened=true;
-  reader=port.readable.getReader();writer=port.writable.getWriter();
+  if(!virtual){await port.open({baudRate});opened=true;
+  reader=port.readable.getReader();writer=port.writable.getWriter();}
   const decoder=new TextDecoder(),encoder=new TextEncoder();
   const uds=el('uds').checked;
   capture.udsRequested=uds;
@@ -64,6 +76,11 @@ async function run(){
    if(signal.aborted)throw Error('Stopped');
    if(!(uds&&profile==='6'&&(['ATSH7E0','ATSH7DF','1902FF'].includes(cmd)||Object.keys(Advanced.ids).some(id=>cmd==='22'+id)))&&!setup.includes(cmd)&&!/^(?:0[37A]|02[0-9A-F]{2}00)$/.test(cmd)&&!/^(01|06|09)[0-9A-F]{2}$/.test(cmd))throw Error('Request blocked');
    say('Reading '+cmd+' · '+capture.events.length+' requests logged');
+   if(virtual){
+    const reply=await fetch('/api/sim',{method:'POST',headers:{'X-ELM':cmd},signal});
+    if(!reply.ok)throw Error('Emulator unavailable. Check Python dependencies and npm run sim.');
+    return reply.text()
+   }
    let buf='',expired=false;
    const cancel=()=>reader.cancel().catch(()=>{}),timer=setTimeout(()=>{expired=true;cancel()},8000);
    signal.addEventListener('abort',cancel,{once:true});
@@ -80,6 +97,12 @@ async function run(){
   }
   for(const cmd of setup){
    const response=await send(cmd);capture.setup.push({cmd,response});
+   if(cmd==='ATZ'){
+    const tag=response.match(/UAC-SIM [a-z-]+/i);
+    if(tag){capture.source='simulation';capture.scenario=tag[0];labelLab(tag[0])}
+    else if(virtual)throw Error('Simulator identity missing');
+    else el('simLabel').hidden=true;
+   }
    if(cmd==='ATZ'?!/ELM327|OBDLink|STN\d/i.test(response):!/(^|[\r\n])OK$/i.test(response))throw Error('Adapter setup failed at '+cmd)
   }
   await OBD.scan(send,e=>{capture.events.push(e);if(capture.events.length%5===1)draw()},{
@@ -106,11 +129,11 @@ async function run(){
   reader?.releaseLock();writer?.releaseLock();
   let closed=true;if(opened)try{await port.close()}catch{closed=false}
   if(port&&capture){capture.ended=new Date().toISOString();say(capture.status+(closed?' · Disconnected':' · Verify adapter disconnect'));el('save').disabled=false;draw();showHistory()}
-  active=false;el('stop').hidden=true;for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=false;syncProfile();
+  active=false;el('stop').hidden=true;for(const id of ['start','baud','protocol','uds','cycles'])el(id).disabled=false;if(virtual)el('baud').disabled=el('protocol').disabled=true;syncProfile();
  }
 }
 el('start').onclick=run;
-if(!navigator.serial){el('start').disabled=true;say('Web Serial unavailable. Open this page directly in desktop Chrome or Edge over HTTPS.')}
+if(!virtual&&!navigator.serial){el('start').disabled=true;say('Web Serial unavailable. Open this page directly in desktop Chrome or Edge over HTTPS.')}
 draw();
 
 function syncProfile(){const locked=el('protocol').value!=='6';el('legacy').hidden=Number(el('protocol').value)>=6;el('uds').disabled=locked;if(locked)el('uds').checked=false}

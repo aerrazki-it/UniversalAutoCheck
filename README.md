@@ -29,3 +29,26 @@ Run npm start. Open http://127.0.0.1:8777/protocols.html for editable recording 
 - Offline can and can-fd validate payload lengths and IDs. iso-tp accepts one ordered normal-address response without flow control frames, up to 4095 bytes, with fd:true for CAN FD. It does not transmit flow control. uds handles selected identification, status and refusal replies. Unmapped bytes remain raw.
 - Offline doip expects one complete protocol version 2/3 packet. someip reads one base header and payload. Neither establishes sessions. j1939 extracts 29-bit ID fields only. lin checks protected identifier and checksum from an already captured frame. These paths require an external source of recordings.
 - No TPMS radio, OEM battery/mileage definitions, vehicle Ethernet driver, FlexRay, MOST, direct sensor-bus or calibration access is included. These are explicitly unavailable in the capability list.
+
+## v0.14 — Python virtual CAN lab (no vehicle required)
+Windows PowerShell, Node 22 or 24 and Python 3.11 or 3.12. From the repo root:
+
+```powershell
+py -m venv .venv
+.venv\Scripts\python.exe -m pip install -r simulator\requirements.txt
+npm run test:sim
+npm run sim
+```
+
+On Linux/macOS use python3 -m venv .venv and .venv/bin/python -m pip install -r simulator/requirements.txt. The Node bridge automatically selects this environment. Stop any previous scanner server on port 8777 first. Open http://127.0.0.1:8777/obd.html and verify the orange SIMULATION label. Select 2 sweeps and Run virtual scan. First RPM is 1726, then 1776 and 1826. Try UDS identification on the simulated profile. Use one tab per server.
+
+Stop with Ctrl+C and run npm run sim -- --scenario=fault for P0123, missing for a silent 7E9 RPM reply or broken-vin for a sequence error. Set $env:UAC_TRACE="1" in PowerShell before launching to print the virtual CAN frames, including ISO-TP flow control. No COM drivers or real serial access in this mode.
+
+### Test the browser serial transport
+Use an existing paired virtual null-modem connection, e.g. COM5 ↔ COM6. Never select a physical device. Stop the sim server. Start the emulator on one end:
+```powershell
+.venv\Scripts\python.exe simulator\elm.py --port COM5 --scenario fault
+```
+In another terminal run npm start, reload /obd.html in Chrome/Edge, select 38400 and 11-bit 500 kbit/s, then Connect & scan on COM6. The simulation banner appears after ATZ identifies UAC-SIM. COM names are examples. A pair must exist and both endpoints must be accessible. No third-party ELM emulator is needed.
+
+The Python process contains two python-can virtual bus endpoints, one adapter and one vehicle modelling two responder IDs. It implements only the scanner's own ELM command subset, fixed synthetic fixtures and simplified ISO-TP. This tests scanner logic, not real bus timing, electrical behaviour, USB drivers or Toyota-specific coverage.

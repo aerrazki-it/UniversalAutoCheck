@@ -1,0 +1,2 @@
+python-can==4.7.0
+pyserial==3.5

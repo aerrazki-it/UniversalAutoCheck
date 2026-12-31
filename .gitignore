@@ -6,3 +6,7 @@ node_modules/
 vehicle-*.json
 captures/
 .DS_Store
+
+.venv/
+__pycache__/
+simulation-*.json
